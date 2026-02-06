@@ -10,8 +10,13 @@ from argus.tools.base import Tool
 
 
 class AnthropicClient(LLMClient):
-    def __init__(self, model: str = "claude-sonnet-4-5-20250929", api_key: str | None = None,
-                 max_tokens: int = 4096, **kwargs):
+    def __init__(
+        self,
+        model: str = "claude-sonnet-4-5-20250929",
+        api_key: str | None = None,
+        max_tokens: int = 4096,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         self.model = model
         self.max_tokens = max_tokens
@@ -46,11 +51,15 @@ class AnthropicClient(LLMClient):
             if block.type == "text":
                 content_text += block.text
             elif block.type == "tool_use":
-                tool_calls.append(ToolCall(
-                    id=block.id,
-                    name=block.name,
-                    arguments=block.input if isinstance(block.input, dict) else json.loads(block.input),
-                ))
+                tool_calls.append(
+                    ToolCall(
+                        id=block.id,
+                        name=block.name,
+                        arguments=block.input
+                        if isinstance(block.input, dict)
+                        else json.loads(block.input),
+                    )
+                )
 
         return Message.assistant(
             content=content_text or None,
@@ -84,12 +93,14 @@ class AnthropicClient(LLMClient):
             if msg.content:
                 content.append({"type": "text", "text": msg.content})
             for tc in msg.tool_calls:
-                content.append({
-                    "type": "tool_use",
-                    "id": tc.id,
-                    "name": tc.name,
-                    "input": tc.arguments,
-                })
+                content.append(
+                    {
+                        "type": "tool_use",
+                        "id": tc.id,
+                        "name": tc.name,
+                        "input": tc.arguments,
+                    }
+                )
             return {"role": "assistant", "content": content}
 
         return {"role": msg.role, "content": msg.content or ""}

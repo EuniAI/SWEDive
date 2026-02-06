@@ -24,10 +24,13 @@ class LLMClient(ABC):
             except Exception as exc:
                 last_exc = exc
                 if attempt < self.max_retries - 1:
-                    delay = self.retry_delay * (2 ** attempt)
+                    delay = self.retry_delay * (2**attempt)
                     logger.warning(
                         "LLM call failed (attempt %d/%d): %s. Retrying in %.1fs...",
-                        attempt + 1, self.max_retries, exc, delay,
+                        attempt + 1,
+                        self.max_retries,
+                        exc,
+                        delay,
                     )
                     time.sleep(delay)
         raise RuntimeError(f"LLM call failed after {self.max_retries} attempts") from last_exc

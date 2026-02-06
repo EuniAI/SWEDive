@@ -1,6 +1,6 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.backends._legacy:_Backend"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [project]
 name = "argus"
@@ -19,3 +19,13 @@ dev = [
     "pytest",
     "ruff",
 ]
+
+[tool.ruff]
+indent-width = 4
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["I"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

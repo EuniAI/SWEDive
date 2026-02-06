@@ -29,11 +29,13 @@ class OpenAIClient(LLMClient):
         tool_calls = []
         if choice.tool_calls:
             for tc in choice.tool_calls:
-                tool_calls.append(ToolCall(
-                    id=tc.id,
-                    name=tc.function.name,
-                    arguments=json.loads(tc.function.arguments),
-                ))
+                tool_calls.append(
+                    ToolCall(
+                        id=tc.id,
+                        name=tc.function.name,
+                        arguments=json.loads(tc.function.arguments),
+                    )
+                )
 
         return Message.assistant(content=choice.content, tool_calls=tool_calls)
 
