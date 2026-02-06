@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import json
+
+import openai
+
+from argus.llm.base import LLMClient
+from argus.schema import Message, ToolCall
+from argus.tools.base import Tool
+
+
+class OpenAIClient(LLMClient):
+    def __init__(self, model: str = "gpt-4o", api_key: str | None = None, **kwargs):
+        super().__init__(**kwargs)
+        self.model = model
+        self.client = openai.OpenAI(api_key=api_key)
+
+    def _do_chat(self, messages: list[Message], tools: list[Tool]) -> Message:
+        api_messages = [self._convert_message(m) for m in messages]
+        api_tools = [t.to_schema() for t in tools] if tools else None
+
+        kwargs: dict = {"model": self.model, "messages": api_messages}
+        if api_tools:
+            kwargs["tools"] = api_tools
+
+        response = self.client.chat.completions.create(**kwargs)
+        choice = response.choices[0].message
+
+        tool_calls = []
+        if choice.tool_calls:
+            for tc in choice.tool_calls:
+                tool_calls.append(ToolCall(
+                    id=tc.id,
+                    name=tc.function.name,
+                    arguments=json.loads(tc.function.arguments),
+                ))
+
+        return Message.assistant(content=choice.content, tool_calls=tool_calls)
+
+    @staticmethod
+    def _convert_message(msg: Message) -> dict:
+        if msg.role == "tool" and msg.tool_result:
+            return {
+                "role": "tool",
+                "tool_call_id": msg.tool_result.tool_call_id,
+                "content": msg.tool_result.output,
+            }
+
+        result: dict = {"role": msg.role}
+        if msg.content is not None:
+            result["content"] = msg.content
+
+        if msg.tool_calls:
+            result["tool_calls"] = [
+                {
+                    "id": tc.id,
+                    "type": "function",
+                    "function": {
+                        "name": tc.name,
+                        "arguments": json.dumps(tc.arguments),
+                    },
+                }
+                for tc in msg.tool_calls
+            ]
+
+        return result

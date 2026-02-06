@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+import logging
+import time
+from abc import ABC, abstractmethod
+
+from argus.schema import Message
+from argus.tools.base import Tool
+
+logger = logging.getLogger(__name__)
+
+
+class LLMClient(ABC):
+    def __init__(self, max_retries: int = 3, retry_delay: float = 1.0):
+        self.max_retries = max_retries
+        self.retry_delay = retry_delay
+
+    def chat(self, messages: list[Message], tools: list[Tool]) -> Message:
+        """Call the LLM with retry and exponential backoff."""
+        last_exc: Exception | None = None
+        for attempt in range(self.max_retries):
+            try:
+                return self._do_chat(messages, tools)
+            except Exception as exc:
+                last_exc = exc
+                if attempt < self.max_retries - 1:
+                    delay = self.retry_delay * (2 ** attempt)
+                    logger.warning(
+                        "LLM call failed (attempt %d/%d): %s. Retrying in %.1fs...",
+                        attempt + 1, self.max_retries, exc, delay,
+                    )
+                    time.sleep(delay)
+        raise RuntimeError(f"LLM call failed after {self.max_retries} attempts") from last_exc
+
+    @abstractmethod
+    def _do_chat(self, messages: list[Message], tools: list[Tool]) -> Message:
+        """Perform a single LLM API call. Subclasses implement this."""
+        ...
