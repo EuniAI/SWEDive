@@ -10,10 +10,16 @@ from argus.tools.base import Tool
 
 
 class OpenAIClient(LLMClient):
-    def __init__(self, model: str = "gpt-4o", api_key: str | None = None, **kwargs):
+    def __init__(
+        self,
+        model: str = "gpt-4o",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         self.model = model
-        self.client = openai.OpenAI(api_key=api_key)
+        self.client = openai.OpenAI(api_key=api_key, base_url=base_url)
 
     def _do_chat(self, messages: list[Message], tools: list[Tool]) -> Message:
         api_messages = [self._convert_message(m) for m in messages]

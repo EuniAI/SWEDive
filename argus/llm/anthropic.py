@@ -14,13 +14,14 @@ class AnthropicClient(LLMClient):
         self,
         model: str = "claude-sonnet-4-5-20250929",
         api_key: str | None = None,
+        base_url: str | None = None,
         max_tokens: int = 4096,
         **kwargs,
     ):
         super().__init__(**kwargs)
         self.model = model
         self.max_tokens = max_tokens
-        self.client = anthropic.Anthropic(api_key=api_key)
+        self.client = anthropic.Anthropic(api_key=api_key, base_url=base_url)
 
     def _do_chat(self, messages: list[Message], tools: list[Tool]) -> Message:
         system = None

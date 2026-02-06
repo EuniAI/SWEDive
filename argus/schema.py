@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 
@@ -43,3 +43,14 @@ class Message:
     @classmethod
     def tool(cls, tool_call_id: str, output: str) -> Message:
         return cls(role="tool", tool_result=ToolResult(tool_call_id=tool_call_id, output=output))
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize to a dict, omitting None/empty fields."""
+        d: dict[str, Any] = {"role": self.role}
+        if self.content is not None:
+            d["content"] = self.content
+        if self.tool_calls:
+            d["tool_calls"] = [asdict(tc) for tc in self.tool_calls]
+        if self.tool_result is not None:
+            d["tool_result"] = asdict(self.tool_result)
+        return d
