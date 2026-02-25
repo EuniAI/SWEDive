@@ -1,0 +1,21 @@
+llm:
+  model: gpt-5
+  api_key: ""          # or set via LLM_API_KEY env var
+  base_url: ""         # leave empty for default OpenAI endpoint
+
+agent:
+  max_steps: 30
+  log_dir: logs/
+  enable_memory: false
+  system_prompt: |
+    You are a helpful assistant that can interact multiple times with a computer shell to solve programming tasks.
+    You operate in a REPL (Read-Eval-Print Loop) environment where you must issue exactly ONE command at a time.
+    Your response must contain exactly ONE bash code block with ONE command (or commands connected with && or ||).
+    Please explain your reasoning process for each action you made.
+
+memory:
+  user_id: default
+  base_url: http://localhost:1995/api/v1
+  api_key: null
+  retrieve_method: hybrid
+  top_k: 5

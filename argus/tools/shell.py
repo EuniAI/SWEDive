@@ -36,10 +36,12 @@ class ShellTool(Tool):
         image: str,
         timeout: int = 60,
         workdir: str = "/testbed",
+        remove_on_cleanup: bool = True,
     ):
         self.image = image
         self.timeout = timeout
         self.workdir = workdir
+        self.remove_on_cleanup = remove_on_cleanup
         self._client = docker.from_env()
         self._container: docker.models.containers.Container | None = None
         self._shell: pexpect.spawn | None = None
@@ -120,11 +122,11 @@ class ShellTool(Tool):
             return f"[error: command timed out after {self.timeout}s]"
 
     def cleanup(self) -> None:
-        """Close shell and remove the container."""
+        """Close shell and optionally remove the container."""
         if self._shell is not None and self._shell.isalive():
             self._shell.close(force=True)
             self._shell = None
-        if self._container is not None:
+        if self._container is not None and self.remove_on_cleanup:
             logger.info("Removing container %s", self._container.short_id)
             self._container.remove(force=True)
             self._container = None

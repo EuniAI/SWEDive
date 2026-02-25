@@ -1,39 +1,28 @@
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
-from dotenv import load_dotenv
-
-load_dotenv()  # loads .env from the project root into os.environ
+import yaml
 
 
 @dataclass
 class LLMConfig:
     """Configuration for the LLM backend."""
 
-    model: str = field(default_factory=lambda: os.environ.get("LLM_MODEL", "gpt-5"))
-    api_key: str = field(default_factory=lambda: os.environ.get("LLM_API_KEY", ""))
-    base_url: str = field(default_factory=lambda: os.environ.get("LLM_BASE_URL", ""))
-
-
-@dataclass
-class ShellConfig:
-    """Configuration for the Docker-based ShellTool."""
-
-    docker_image: str = field(default_factory=lambda: os.environ.get("SHELL_DOCKER_IMAGE", ""))
-    workdir: str = field(default_factory=lambda: os.environ.get("SHELL_WORKDIR", "/testbed"))
+    model: str = "gpt-5"
+    api_key: str = ""
+    base_url: str = ""
 
 
 @dataclass
 class MemoryConfig:
     """Configuration for EverMind long-term memory (optional)."""
 
-    user_id: str = field(default_factory=lambda: os.environ.get("EVERMIND_USER_ID", "default"))
-    base_url: str = field(
-        default_factory=lambda: os.environ.get("EVERMIND_BASE_URL", "http://localhost:1995/api/v1")
-    )
-    api_key: str | None = field(default_factory=lambda: os.environ.get("EVERMIND_API_KEY") or None)
+    user_id: str = "default"
+    base_url: str = "http://localhost:1995/api/v1"
+    api_key: str | None = None
     retrieve_method: str = "hybrid"
     top_k: int = 5
 
@@ -44,16 +33,16 @@ class AgentConfig:
 
     system_prompt: str = (
         "You are a helpful assistant that can interact multiple times with a computer shell "
-        "to solve Software Engineering and programming tasks.\n"
-        "Your response must contain exactly ONE bash code block with ONE command."
+        "to solve programming tasks.\n"
+        "You operate in a REPL (Read-Eval-Print Loop) environment where you must issue exactly "
+        "ONE command at a time.\n"
+        "Your response must contain exactly ONE bash code block with ONE command "
+        "(or commands connected with && or ||).\n"
+        "Please explain your reasoning process for each action you made.\n"
     )
-    max_steps: int = field(default_factory=lambda: int(os.environ.get("AGENT_MAX_STEPS", "30")))
-    log_dir: str | None = field(
-        default_factory=lambda: os.environ.get("AGENT_LOG_DIR", "argus/logs/") or None
-    )
-    enable_memory: bool = field(
-        default_factory=lambda: os.environ.get("AGENT_ENABLE_MEMORY", "false").lower() == "true"
-    )
+    max_steps: int = 30
+    log_dir: str | None = "logs/"
+    enable_memory: bool = False
 
 
 @dataclass
@@ -61,6 +50,27 @@ class Config:
     """Top-level Argus configuration."""
 
     llm: LLMConfig = field(default_factory=LLMConfig)
-    shell: ShellConfig = field(default_factory=ShellConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
     memory: MemoryConfig = field(default_factory=MemoryConfig)
+
+    @classmethod
+    def from_yaml(cls, path: str | Path = "config.yaml") -> Config:
+        """Load configuration from a YAML file.
+
+        Missing keys fall back to dataclass defaults.
+
+        Args:
+            path: Path to the YAML config file.
+
+        Returns:
+            A fully populated Config instance.
+        """
+        data: dict[str, Any] = {}
+        with open(path) as f:
+            data = yaml.safe_load(f) or {}
+
+        return cls(
+            llm=LLMConfig(**{k: v for k, v in data.get("llm", {}).items()}),
+            agent=AgentConfig(**{k: v for k, v in data.get("agent", {}).items()}),
+            memory=MemoryConfig(**{k: v for k, v in data.get("memory", {}).items()}),
+        )

@@ -10,10 +10,10 @@ pip install -e .
 
 ## Quick Start
 
-Copy the environment template and fill in your values:
+Copy the config template and fill in your values:
 
 ```bash
-cp .env.example .env
+cp config.example.yaml config.yaml
 ```
 
 Then run the agent:
@@ -24,21 +24,39 @@ python main.py
 
 ## Configuration
 
-All settings are read from a `.env` file in the project root (via `python-dotenv`). See `.env.example` for the full list. Values can also be overridden in code after constructing `Config()`.
+All settings are read from `config.yaml` in the project root. Copy `config.example.yaml` to get started. Missing keys fall back to the defaults shown below.
 
-| Variable              | Description                             | Default                        |
-|-----------------------|-----------------------------------------|--------------------------------|
-| `LLM_MODEL`           | Model name                              | `gpt-5`                        |
-| `LLM_API_KEY`         | LLM API key                             | —                              |
-| `LLM_BASE_URL`        | API base URL                            | —                              |
-| `SHELL_DOCKER_IMAGE`  | Docker image for ShellTool              | —                              |
-| `SHELL_WORKDIR`       | Working directory inside container      | `/testbed`                     |
-| `AGENT_MAX_STEPS`     | Maximum agent loop steps                | `30`                           |
-| `AGENT_LOG_DIR`       | Directory to save trajectory JSON files | `argus/logs/`                  |
-| `AGENT_ENABLE_MEMORY` | Enable EverMind long-term memory        | `false`                        |
-| `EVERMIND_USER_ID`    | EverMind user identifier                | `default`                      |
-| `EVERMIND_BASE_URL`   | EverMind API base URL                   | `http://localhost:1995/api/v1` |
-| `EVERMIND_API_KEY`    | EverMind API key (optional)             | —                              |
+```yaml
+llm:
+  model: gpt-5
+  api_key: ""
+  base_url: ""        # leave empty for the default OpenAI endpoint
+
+shell:
+  docker_image: ""    # e.g. swebench/sweb.eval.x86_64.django:latest
+  workdir: /testbed
+
+agent:
+  max_steps: 30
+  log_dir: logs/
+  enable_memory: false
+  system_prompt: |
+    ...
+
+memory:
+  user_id: default
+  base_url: http://localhost:1995/api/v1
+  api_key: null
+  retrieve_method: hybrid
+  top_k: 5
+```
+
+You can also construct `Config` directly in code:
+
+```python
+from argus.config import Config
+cfg = Config.from_yaml("path/to/config.yaml")
+```
 
 ## Long-term Memory (EverMind)
 
@@ -47,7 +65,7 @@ Argus integrates with [EverMemOS](https://github.com/EverMind-AI/EverMemOS) for 
 1. **Retrieves** relevant memories from past interactions and injects them into the system prompt before the first LLM call.
 2. **Stores** each user message, assistant response, and tool result into EverMind after every step.
 
-To enable, set `AGENT_ENABLE_MEMORY=true` in `.env`.
+To enable, set `enable_memory: true` under `agent:` in `config.yaml`.
 
 ## Adding Custom Tools
 
@@ -71,7 +89,7 @@ class GitStatusTool(Tool):
 ```
 argus/
 ├── agent.py          # Agent main loop
-├── config.py         # Configuration dataclasses (reads from .env)
+├── config.py         # Configuration dataclasses (reads from config.yaml)
 ├── schema.py         # Message, ToolCall, ToolResult dataclasses
 ├── llm/
 │   ├── base.py       # LLMClient ABC with retry logic
