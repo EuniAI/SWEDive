@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run Argus agent on SWE-bench Multimodal instances."""
+
 from __future__ import annotations
 
 import argparse
@@ -43,8 +44,9 @@ def _build_task(instance: dict) -> str:
 """
 
 
-def _build_agent(cfg: Config, llm: OpenAIClient, instance: dict, memory: EverMindMemory | None) -> tuple[
-    Agent, ShellTool]:
+def _build_agent(
+    cfg: Config, llm: OpenAIClient, instance: dict, memory: EverMindMemory | None
+) -> tuple[Agent, ShellTool]:
     shell = ShellTool(_docker_image(instance), workdir="/testbed", remove_on_cleanup=False)
     log_dir = Path(cfg.agent.log_dir) / instance["instance_id"] if cfg.agent.log_dir else None
     agent = Agent(
