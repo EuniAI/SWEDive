@@ -35,7 +35,7 @@ class ShellTool(Tool):
         self,
         image: str,
         timeout: int = 30,
-        workdir: str = "/workspace",
+        workdir: str = "/testbed",
     ):
         self.image = image
         self.timeout = timeout
@@ -58,6 +58,7 @@ class ShellTool(Tool):
                 detach=True,
                 tty=True,
                 working_dir=self.workdir,
+                ports={"8080/tcp": 8080},
             )
 
         # Open persistent shell via docker exec

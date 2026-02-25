@@ -8,6 +8,7 @@ from pathlib import Path
 from argus.llm.base import LLMClient
 from argus.schema import Message
 from argus.tools.base import Tool
+from argus.utils.evermind import EverMindMemory
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,7 @@ class Agent:
         system_prompt: str = "",
         max_steps: int = 30,
         log_dir: str | Path | None = None,
+        memory: EverMindMemory | None = None,
     ):
         self.llm = llm
         self.tools = {t.name: t for t in tools}
@@ -27,6 +29,7 @@ class Agent:
         self.system_prompt = system_prompt
         self.max_steps = max_steps
         self.log_dir = Path(log_dir) if log_dir is not None else None
+        self.memory = memory
 
     def _init_log_file(self) -> Path | None:
         """Create log directory and return the log file path."""
@@ -48,14 +51,28 @@ class Agent:
         log_file = self._init_log_file()
 
         messages: list[Message] = []
-        if self.system_prompt:
-            messages.append(Message.system(self.system_prompt))
+
+        # Build system prompt, injecting relevant past memories if available.
+        system_content = self.system_prompt
+        if self.memory:
+            past = self.memory.search(task)
+            memory_context = self.memory.format_context(past)
+            if memory_context:
+                system_content = f"{system_content}\n\n{memory_context}".lstrip()
+        if system_content:
+            messages.append(Message.system(system_content))
+
         messages.append(Message.user(task))
+        if self.memory:
+            self.memory.store(task, role="user")
 
         for step in range(self.max_steps):
             logger.info("Step %d/%d", step + 1, self.max_steps)
             response = self.llm.chat(messages, self.tool_list)
             messages.append(response)
+
+            if self.memory and response.content:
+                self.memory.store(response.content, role="assistant")
 
             if not response.tool_calls:
                 self._save_trajectory(log_file, messages)
@@ -72,6 +89,8 @@ class Agent:
                     except Exception as exc:
                         output = f"[error: {exc}]"
                 messages.append(Message.tool(tc.id, output))
+                if self.memory:
+                    self.memory.store(f"[tool:{tc.name}] {output}", role="user")
 
         self._save_trajectory(log_file, messages)
         return messages[-1].content or "[max steps reached]"
