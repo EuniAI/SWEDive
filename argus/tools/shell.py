@@ -34,7 +34,7 @@ class ShellTool(Tool):
     def __init__(
         self,
         image: str,
-        timeout: int = 30,
+        timeout: int = 60,
         workdir: str = "/testbed",
     ):
         self.image = image
