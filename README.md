@@ -10,31 +10,44 @@ pip install -e .
 
 ## Quick Start
 
-```python
-from argus import Agent
-from argus.llm.openai import OpenAIClient
-from argus.tools.shell import ShellTool
-from argus.tools.file import FileReadTool, FileWriteTool
+Copy the environment template and fill in your values:
 
-llm = OpenAIClient(model="gpt-4o")
-agent = Agent(
-    llm=llm,
-    tools=[ShellTool(), FileReadTool(), FileWriteTool()],
-    system_prompt="You are a helpful coding assistant.",
-)
-result = agent.run("List all Python files in the current directory")
-print(result)
+```bash
+cp .env.example .env
 ```
 
-Using Anthropic:
+Then run the agent:
 
-```python
-from argus.llm.anthropic import AnthropicClient
-
-llm = AnthropicClient(model="claude-sonnet-4-5-20250929")
-agent = Agent(llm=llm, tools=[ShellTool()])
-result = agent.run("What OS is this?")
+```bash
+python main.py
 ```
+
+## Configuration
+
+All settings are read from a `.env` file in the project root (via `python-dotenv`). See `.env.example` for the full list. Values can also be overridden in code after constructing `Config()`.
+
+| Variable              | Description                             | Default                        |
+|-----------------------|-----------------------------------------|--------------------------------|
+| `LLM_MODEL`           | Model name                              | `gpt-5`                        |
+| `LLM_API_KEY`         | LLM API key                             | —                              |
+| `LLM_BASE_URL`        | API base URL                            | —                              |
+| `SHELL_DOCKER_IMAGE`  | Docker image for ShellTool              | —                              |
+| `SHELL_WORKDIR`       | Working directory inside container      | `/testbed`                     |
+| `AGENT_MAX_STEPS`     | Maximum agent loop steps                | `30`                           |
+| `AGENT_LOG_DIR`       | Directory to save trajectory JSON files | `argus/logs/`                  |
+| `AGENT_ENABLE_MEMORY` | Enable EverMind long-term memory        | `false`                        |
+| `EVERMIND_USER_ID`    | EverMind user identifier                | `default`                      |
+| `EVERMIND_BASE_URL`   | EverMind API base URL                   | `http://localhost:1995/api/v1` |
+| `EVERMIND_API_KEY`    | EverMind API key (optional)             | —                              |
+
+## Long-term Memory (EverMind)
+
+Argus integrates with [EverMemOS](https://github.com/EverMind-AI/EverMemOS) for long-term memory across runs. When enabled, the agent:
+
+1. **Retrieves** relevant memories from past interactions and injects them into the system prompt before the first LLM call.
+2. **Stores** each user message, assistant response, and tool result into EverMind after every step.
+
+To enable, set `AGENT_ENABLE_MEMORY=true` in `.env`.
 
 ## Adding Custom Tools
 
@@ -58,15 +71,17 @@ class GitStatusTool(Tool):
 ```
 argus/
 ├── agent.py          # Agent main loop
+├── config.py         # Configuration dataclasses (reads from .env)
 ├── schema.py         # Message, ToolCall, ToolResult dataclasses
 ├── llm/
 │   ├── base.py       # LLMClient ABC with retry logic
-│   ├── openai.py     # OpenAI implementation
+│   ├── openai.py     # OpenAI-compatible implementation
 │   └── anthropic.py  # Anthropic implementation
-└── tools/
-    ├── base.py       # Tool ABC
-    ├── shell.py      # Shell command execution
-    └── file.py       # File read/write
+├── tools/
+│   ├── base.py       # Tool ABC
+│   └── shell.py      # Shell execution inside Docker
+└── utils/
+    └── evermind.py   # EverMind memory client
 ```
 
 ## License
