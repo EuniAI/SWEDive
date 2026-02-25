@@ -82,6 +82,7 @@ class ShellTool(Tool):
         try:
             shell = self._ensure_shell()
         except Exception as exc:
+            logger.error("Failed to start shell: %s", exc, exc_info=True)
             return f"[error: failed to start shell: {exc}]"
 
         marker = f"__ARGUS_DONE_{uuid.uuid4().hex[:8]}__"

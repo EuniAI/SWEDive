@@ -29,7 +29,15 @@ def _build_task(instance: dict) -> str:
     return f"""
     Please write a minimal application that runs at port 8080 to reproduce the following issue.
     The issue is related to the provided project, so please explore the project and understand the project first.
-    
+    After understanding the project, please reproduce the issue by writing a minimal application that runs at port 8080.
+
+    IMPORTANT EXECUTION REQUIREMENTS:
+    - Do NOT just describe or plan what to do. You must actually execute every step using your shell tool.
+    - Write the necessary files (e.g. index.html, server script) by running shell commands (e.g. cat > file <<'EOF' ... EOF).
+    - Actually start the server on port 8080 by running the start command via your shell tool.
+    - Verify the server is running by checking with: curl -s http://localhost:8080 or curl -I http://localhost:8080
+    - The task is only complete when the server is confirmed to be running and responding on port 8080.
+
     issue_statement:
     {instance["problem_statement"]}
 """

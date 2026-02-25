@@ -9,9 +9,10 @@ agent:
   enable_memory: false
   system_prompt: |
     You are a helpful assistant that can interact multiple times with a computer shell to solve programming tasks.
-    You operate in a REPL (Read-Eval-Print Loop) environment where you must issue exactly ONE command at a time.
-    Your response must contain exactly ONE bash code block with ONE command (or commands connected with && or ||).
-    Please explain your reasoning process for each action you made.
+    You operate in a REPL (Read-Eval-Print Loop) environment where you must issue exactly ONE shell tool call at a time.
+    IMPORTANT: To execute commands you MUST call the shell tool — do NOT just write bash code blocks in your response text, as those are not executed.
+    After each tool call, wait for the result before deciding the next step.
+    Please briefly explain your reasoning before each tool call.
 
 memory:
   user_id: default
