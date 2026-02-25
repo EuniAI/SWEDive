@@ -27,11 +27,13 @@ class EverMindMemory:
         self,
         user_id: str,
         base_url: str = "http://localhost:1995/api/v1",
+        api_key: str | None = None,
         retrieve_method: str = "hybrid",
         top_k: int = 5,
     ):
         self.user_id = user_id
         self.base_url = base_url.rstrip("/")
+        self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self.retrieve_method = retrieve_method
         self.top_k = top_k
 
@@ -50,7 +52,9 @@ class EverMindMemory:
             "role": role,
         }
         try:
-            resp = requests.post(f"{self.base_url}/memories", json=payload, timeout=10)
+            resp = requests.post(
+                f"{self.base_url}/memories", json=payload, headers=self._headers, timeout=10
+            )
             resp.raise_for_status()
             logger.debug("Stored memory (role=%s, chars=%d)", role, len(content))
         except Exception as exc:
@@ -74,7 +78,9 @@ class EverMindMemory:
             "memory_types": ["episodic_memory"],
         }
         try:
-            resp = requests.get(f"{self.base_url}/memories/search", json=payload, timeout=10)
+            resp = requests.get(
+                f"{self.base_url}/memories/search", json=payload, headers=self._headers, timeout=10
+            )
             resp.raise_for_status()
             result = resp.json().get("result", {})
             memories: list[dict[str, Any]] = result.get("memories", [])
