@@ -16,11 +16,13 @@ class AnthropicClient(LLMClient):
         api_key: str | None = None,
         base_url: str | None = None,
         max_tokens: int = 4096,
+        temperature: float | None = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
         self.model = model
         self.max_tokens = max_tokens
+        self.temperature = temperature
         self.client = anthropic.Anthropic(api_key=api_key, base_url=base_url)
 
     def _do_chat(self, messages: list[Message], tools: list[Tool]) -> Message:
@@ -43,6 +45,8 @@ class AnthropicClient(LLMClient):
             kwargs["system"] = system
         if api_tools:
             kwargs["tools"] = api_tools
+        if self.temperature is not None:
+            kwargs["temperature"] = self.temperature
 
         response = self.client.messages.create(**kwargs)
 

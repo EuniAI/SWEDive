@@ -15,10 +15,12 @@ class OpenAIClient(LLMClient):
         model: str = "gpt-4o",
         api_key: str | None = None,
         base_url: str | None = None,
+        temperature: float | None = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
         self.model = model
+        self.temperature = temperature
         self.client = openai.OpenAI(api_key=api_key, base_url=base_url)
 
     def _do_chat(self, messages: list[Message], tools: list[Tool]) -> Message:
@@ -28,6 +30,8 @@ class OpenAIClient(LLMClient):
         kwargs: dict = {"model": self.model, "messages": api_messages}
         if api_tools:
             kwargs["tools"] = api_tools
+        if self.temperature is not None:
+            kwargs["temperature"] = self.temperature
 
         response = self.client.chat.completions.create(**kwargs)
         choice = response.choices[0].message

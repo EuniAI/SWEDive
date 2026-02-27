@@ -75,12 +75,14 @@ def _build_llm(cfg: Config) -> LLMClient:
             model=cfg.llm.model,
             api_key=cfg.llm.api_key,
             base_url=cfg.llm.base_url or None,
+            temperature=cfg.llm.temperature,
         )
     if provider == "openai":
         return OpenAIClient(
             model=cfg.llm.model,
             api_key=cfg.llm.api_key,
             base_url=cfg.llm.base_url or None,
+            temperature=cfg.llm.temperature,
         )
     raise ValueError(f"Unknown LLM provider: {cfg.llm.provider!r}. Supported: openai, anthropic")
 

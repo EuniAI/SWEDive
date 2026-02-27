@@ -15,6 +15,7 @@ class LLMConfig:
     model: str = "gpt-5"
     api_key: str = ""
     base_url: str = ""
+    temperature: float | None = None
 
 
 @dataclass

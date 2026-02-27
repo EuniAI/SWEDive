@@ -3,6 +3,7 @@ llm:
   model: gpt-5
   api_key: ""          # or set via LLM_API_KEY env var
   base_url: ""         # leave empty for default endpoint
+  temperature: null    # null = use provider default; e.g. 0.0 for deterministic output
 
 agent:
   max_steps: 30
