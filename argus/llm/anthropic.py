@@ -68,6 +68,23 @@ class AnthropicClient(LLMClient):
         )
 
     @staticmethod
+    def _convert_content(content: str | list | None) -> str | list:
+        """Translate internal content blocks to Anthropic Messages format."""
+        if not isinstance(content, list):
+            return content or ""
+        out = []
+        for block in content:
+            t = block.get("type")
+            if t == "text":
+                out.append({"type": "text", "text": block["text"]})
+            elif t == "image":
+                url = block["image_url"]["url"]
+                out.append({"type": "image", "source": {"type": "url", "url": url}})
+            else:
+                out.append(block)
+        return out
+
+    @staticmethod
     def _convert_tool(tool: Tool) -> dict:
         return {
             "name": tool.name,
@@ -104,4 +121,4 @@ class AnthropicClient(LLMClient):
                 )
             return {"role": "assistant", "content": content}
 
-        return {"role": msg.role, "content": msg.content or ""}
+        return {"role": msg.role, "content": AnthropicClient._convert_content(msg.content)}

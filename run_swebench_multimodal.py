@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from pathlib import Path
 
@@ -26,9 +27,10 @@ def _docker_image(instance: dict) -> str:
 
 
 def _build_task(instance: dict) -> str:
-    """Build the task prompt from a SWE-bench instance."""
+    """Build the text task prompt from a SWE-bench instance."""
     return f"""
     Please write a minimal application that runs at port 8080 to reproduce the following issue.
+    Images related to the issue may also be provided, so please analyze the images if needed.
     The issue is related to the provided project, so please explore the project and understand the project first.
     After understanding the project, please reproduce the issue by writing a minimal application that runs at port 8080.
 
@@ -42,6 +44,25 @@ def _build_task(instance: dict) -> str:
     issue_statement:
     {instance["problem_statement"]}
 """
+
+
+def _build_task_with_images(instance: dict) -> str | list:
+    """Build the task prompt, attaching image_assets for VLM when available.
+
+    Returns a plain string when there are no images, or a list of OpenAI-style
+    multimodal content blocks (text + image_url) when images are present.
+    """
+    text = _build_task(instance)
+    raw_images = json.loads(instance["image_assets"]).get("problem_statement") or []
+
+    if not raw_images:
+        return text
+
+    content: list = [{"type": "text", "text": text}]
+    for url in raw_images:
+        content.append({"type": "image", "image_url": {"url": url}})
+
+    return content
 
 
 def _build_agent(
@@ -102,7 +123,7 @@ def main() -> None:
         logger.info("=== %s ===", instance_id)
 
         agent, shell = _build_agent(cfg, llm, instance, memory)
-        agent.run(_build_task(instance))
+        agent.run(_build_task_with_images(instance))
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ class ToolResult:
 @dataclass
 class Message:
     role: str  # "system", "user", "assistant", "tool"
-    content: str | None = None
+    content: str | list | None = None  # list for multimodal content blocks
     tool_calls: list[ToolCall] = field(default_factory=list)
     tool_result: ToolResult | None = None
 
@@ -31,7 +31,7 @@ class Message:
         return cls(role="system", content=content)
 
     @classmethod
-    def user(cls, content: str) -> Message:
+    def user(cls, content: str | list) -> Message:
         return cls(role="user", content=content)
 
     @classmethod

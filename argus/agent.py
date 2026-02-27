@@ -47,15 +47,25 @@ class Agent:
         with open(log_file, "w") as f:
             json.dump(trajectory, f, ensure_ascii=False, indent=2)
 
-    def run(self, task: str) -> str:
+    def run(self, task: str | list) -> str:
         log_file = self._init_log_file()
 
         messages: list[Message] = []
 
+        # Extract plain text from multimodal task for memory/logging operations.
+        task_text: str
+        if isinstance(task, list):
+            task_text = next(
+                (b["text"] for b in task if isinstance(b, dict) and b.get("type") == "input_text"),
+                "",
+            )
+        else:
+            task_text = task
+
         # Build system prompt, injecting relevant past memories if available.
         system_content = self.system_prompt
         if self.memory:
-            past = self.memory.search(task)
+            past = self.memory.search(task_text)
             memory_context = self.memory.format_context(past)
             if memory_context:
                 system_content = f"{system_content}\n\n{memory_context}".lstrip()
@@ -64,7 +74,7 @@ class Agent:
 
         messages.append(Message.user(task))
         if self.memory:
-            self.memory.store(task, role="user")
+            self.memory.store(task_text, role="user")
 
         for step in range(self.max_steps):
             logger.info("Step %d/%d", step + 1, self.max_steps)

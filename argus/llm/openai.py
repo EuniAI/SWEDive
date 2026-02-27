@@ -46,6 +46,22 @@ class OpenAIClient(LLMClient):
         return Message.assistant(content=choice.content, tool_calls=tool_calls)
 
     @staticmethod
+    def _convert_content(content: str | list) -> str | list:
+        """Translate internal content blocks to OpenAI Chat Completions format."""
+        if isinstance(content, str):
+            return content
+        out = []
+        for block in content:
+            t = block.get("type")
+            if t == "text":
+                out.append({"type": "text", "text": block["text"]})
+            elif t == "image":
+                out.append({"type": "image_url", "image_url": block["image_url"]})
+            else:
+                out.append(block)
+        return out
+
+    @staticmethod
     def _convert_message(msg: Message) -> dict:
         if msg.role == "tool" and msg.tool_result:
             return {
@@ -56,7 +72,7 @@ class OpenAIClient(LLMClient):
 
         result: dict = {"role": msg.role}
         if msg.content is not None:
-            result["content"] = msg.content
+            result["content"] = OpenAIClient._convert_content(msg.content)
 
         if msg.tool_calls:
             result["tool_calls"] = [
