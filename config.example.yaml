@@ -1,7 +1,8 @@
 llm:
+  provider: openai     # "openai" | "anthropic"
   model: gpt-5
   api_key: ""          # or set via LLM_API_KEY env var
-  base_url: ""         # leave empty for default OpenAI endpoint
+  base_url: ""         # leave empty for default endpoint
 
 agent:
   max_steps: 30

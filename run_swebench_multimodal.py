@@ -12,6 +12,8 @@ from datasets import load_dataset
 
 from argus import Agent, EverMindMemory
 from argus.config import Config
+from argus.llm.anthropic import AnthropicClient
+from argus.llm.base import LLMClient
 from argus.llm.openai import OpenAIClient
 from argus.tools.shell import ShellTool
 
@@ -65,8 +67,26 @@ def _build_task_with_images(instance: dict) -> str | list:
     return content
 
 
+def _build_llm(cfg: Config) -> LLMClient:
+    """Instantiate the LLM client specified by cfg.llm.provider."""
+    provider = cfg.llm.provider.lower()
+    if provider == "anthropic":
+        return AnthropicClient(
+            model=cfg.llm.model,
+            api_key=cfg.llm.api_key,
+            base_url=cfg.llm.base_url or None,
+        )
+    if provider == "openai":
+        return OpenAIClient(
+            model=cfg.llm.model,
+            api_key=cfg.llm.api_key,
+            base_url=cfg.llm.base_url or None,
+        )
+    raise ValueError(f"Unknown LLM provider: {cfg.llm.provider!r}. Supported: openai, anthropic")
+
+
 def _build_agent(
-    cfg: Config, llm: OpenAIClient, instance: dict, memory: EverMindMemory | None
+    cfg: Config, llm: LLMClient, instance: dict, memory: EverMindMemory | None
 ) -> tuple[Agent, ShellTool]:
     shell = ShellTool(_docker_image(instance), workdir="/testbed", remove_on_cleanup=False)
     log_dir = Path(cfg.agent.log_dir) / instance["instance_id"] if cfg.agent.log_dir else None
@@ -95,11 +115,7 @@ def main() -> None:
 
     cfg = Config.from_yaml(Path(__file__).parent / args.config)
 
-    llm = OpenAIClient(
-        model=cfg.llm.model,
-        api_key=cfg.llm.api_key,
-        base_url=cfg.llm.base_url,
-    )
+    llm = _build_llm(cfg)
 
     memory = None
     if cfg.agent.enable_memory:

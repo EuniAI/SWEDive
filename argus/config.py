@@ -11,6 +11,7 @@ import yaml
 class LLMConfig:
     """Configuration for the LLM backend."""
 
+    provider: str = "openai"  # "openai" | "anthropic"
     model: str = "gpt-5"
     api_key: str = ""
     base_url: str = ""
