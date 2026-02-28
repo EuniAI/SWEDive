@@ -1,10 +1,3 @@
-llm:
-  provider: openai     # "openai" | "anthropic"
-  model: gpt-5
-  api_key: ""          # or set via LLM_API_KEY env var
-  base_url: ""         # leave empty for default endpoint
-  temperature: null    # null = use provider default; e.g. 0.0 for deterministic output
-
 agent:
   max_steps: 30
   log_dir: logs/
@@ -15,10 +8,32 @@ agent:
     IMPORTANT: To execute commands you MUST call the shell tool — do NOT just write bash code blocks in your response text, as those are not executed.
     After each tool call, wait for the result before deciding the next step.
     Please briefly explain your reasoning before each tool call.
+  LLM:
+    provider: openai     # "openai" | "anthropic"
+    model: gpt-5
+    api_key: ""          # or set via LLM_API_KEY env var
+    base_url: ""         # leave empty for default endpoint
+    temperature: null    # null = use provider default; e.g. 0.0 for deterministic output
+  Memory:
+    user_id: default
+    base_url: http://localhost:1995/api/v1
+    api_key: null
+    retrieve_method: hybrid
+    top_k: 5
 
-memory:
-  user_id: default
-  base_url: http://localhost:1995/api/v1
-  api_key: null
-  retrieve_method: hybrid
-  top_k: 5
+web_agent:
+  headless: true
+  max_steps: 20
+  log_dir: logs/
+  LLM:
+    provider: openai
+    model: gpt-5
+    api_key: ""
+    base_url: ""
+    temperature: null
+  Memory:
+    user_id: default
+    base_url: http://localhost:1995/api/v1
+    api_key: null
+    retrieve_method: hybrid
+    top_k: 5

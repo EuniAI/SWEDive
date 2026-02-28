@@ -45,15 +45,29 @@ class AgentConfig:
     max_steps: int = 30
     log_dir: str | None = "logs/"
     enable_memory: bool = False
+    LLM: LLMConfig = field(default_factory=LLMConfig)
+    Memory: MemoryConfig = field(default_factory=MemoryConfig)
+
+
+@dataclass
+class WebAgentConfig:
+    """Configuration for the web-use verification agent."""
+
+    system_prompt: str = ""
+    headless: bool = True
+    max_steps: int = 20
+    log_dir: str | None = "logs/"
+    enable_memory: bool = False
+    LLM: LLMConfig = field(default_factory=LLMConfig)
+    Memory: MemoryConfig = field(default_factory=MemoryConfig)
 
 
 @dataclass
 class Config:
     """Top-level Argus configuration."""
 
-    llm: LLMConfig = field(default_factory=LLMConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
-    memory: MemoryConfig = field(default_factory=MemoryConfig)
+    web_agent: WebAgentConfig = field(default_factory=WebAgentConfig)
 
     @classmethod
     def from_yaml(cls, path: str | Path = "config.yaml") -> Config:
@@ -71,8 +85,23 @@ class Config:
         with open(path) as f:
             data = yaml.safe_load(f) or {}
 
+        def _load_agent(d: dict) -> AgentConfig:
+            d = d.copy()
+            if "LLM" in d and isinstance(d["LLM"], dict):
+                d["LLM"] = LLMConfig(**d["LLM"])
+            if "Memory" in d and isinstance(d["Memory"], dict):
+                d["Memory"] = MemoryConfig(**d["Memory"])
+            return AgentConfig(**d)
+
+        def _load_web_agent(d: dict) -> WebAgentConfig:
+            d = d.copy()
+            if "LLM" in d and isinstance(d["LLM"], dict):
+                d["LLM"] = LLMConfig(**d["LLM"])
+            if "Memory" in d and isinstance(d["Memory"], dict):
+                d["Memory"] = MemoryConfig(**d["Memory"])
+            return WebAgentConfig(**d)
+
         return cls(
-            llm=LLMConfig(**{k: v for k, v in data.get("llm", {}).items()}),
-            agent=AgentConfig(**{k: v for k, v in data.get("agent", {}).items()}),
-            memory=MemoryConfig(**{k: v for k, v in data.get("memory", {}).items()}),
+            agent=_load_agent(data.get("agent", {})),
+            web_agent=_load_web_agent(data.get("web_agent", {})),
         )

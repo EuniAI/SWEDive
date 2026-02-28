@@ -11,7 +11,7 @@ from pathlib import Path
 from datasets import load_dataset
 
 from argus import Agent, EverMindMemory
-from argus.config import Config
+from argus.config import AgentConfig, Config, LLMConfig
 from argus.llm.anthropic import AnthropicClient
 from argus.llm.base import LLMClient
 from argus.llm.openai import OpenAIClient
@@ -87,40 +87,52 @@ def _build_task_with_images(instance: dict) -> str | list:
     return content
 
 
-def _build_llm(cfg: Config) -> LLMClient:
-    """Instantiate the LLM client specified by cfg.llm.provider."""
-    provider = cfg.llm.provider.lower()
+def _build_llm(cfg: LLMConfig) -> LLMClient:
+    """Instantiate the LLM client."""
+    provider = cfg.provider.lower()
     if provider == "anthropic":
         return AnthropicClient(
-            model=cfg.llm.model,
-            api_key=cfg.llm.api_key,
-            base_url=cfg.llm.base_url or None,
-            temperature=cfg.llm.temperature,
+            model=cfg.model,
+            api_key=cfg.api_key,
+            base_url=cfg.base_url or None,
+            temperature=cfg.temperature,
         )
     if provider == "openai":
         return OpenAIClient(
-            model=cfg.llm.model,
-            api_key=cfg.llm.api_key,
-            base_url=cfg.llm.base_url or None,
-            temperature=cfg.llm.temperature,
+            model=cfg.model,
+            api_key=cfg.api_key,
+            base_url=cfg.base_url or None,
+            temperature=cfg.temperature,
         )
-    raise ValueError(f"Unknown LLM provider: {cfg.llm.provider!r}. Supported: openai, anthropic")
+    raise ValueError(f"Unknown LLM provider: {cfg.provider!r}. Supported: openai, anthropic")
 
 
-def _build_agent(
-    cfg: Config, llm: LLMClient, instance: dict, memory: EverMindMemory | None
-) -> tuple[Agent, ShellTool]:
+def _build_agent(cfg: AgentConfig, instance: dict) -> Agent:
+    """Instantiate the agent with the appropriate tools, LLM, and memory (if enabled)."""
     shell = ShellTool(_docker_image(instance), workdir="/testbed", remove_on_cleanup=False)
-    log_dir = Path(cfg.agent.log_dir) / instance["instance_id"] if cfg.agent.log_dir else None
+    log_dir = Path(cfg.log_dir) / instance["instance_id"] if cfg.log_dir else None
+    llm = _build_llm(cfg.LLM)
+
+    if cfg.enable_memory:
+        memory = EverMindMemory(
+            user_id=cfg.Memory.user_id,
+            base_url=cfg.Memory.base_url,
+            api_key=cfg.Memory.api_key,
+            retrieve_method=cfg.Memory.retrieve_method,
+            top_k=cfg.Memory.top_k,
+        )
+    else:
+        memory = None
+
     agent = Agent(
         llm=llm,
         tools=[shell],
-        system_prompt=cfg.agent.system_prompt,
-        max_steps=cfg.agent.max_steps,
+        system_prompt=cfg.system_prompt,
+        max_steps=cfg.max_steps,
         log_dir=log_dir,
         memory=memory,
     )
-    return agent, shell
+    return agent
 
 
 def main() -> None:
@@ -137,18 +149,6 @@ def main() -> None:
 
     cfg = Config.from_yaml(Path(__file__).parent / args.config)
 
-    llm = _build_llm(cfg)
-
-    memory = None
-    if cfg.agent.enable_memory:
-        memory = EverMindMemory(
-            user_id=cfg.memory.user_id,
-            base_url=cfg.memory.base_url,
-            api_key=cfg.memory.api_key,
-            retrieve_method=cfg.memory.retrieve_method,
-            top_k=cfg.memory.top_k,
-        )
-
     dataset = load_dataset(DATASET_NAME, split=args.split)
     if args.instance_ids:
         keep = set(args.instance_ids)
@@ -160,7 +160,7 @@ def main() -> None:
         instance_id = instance["instance_id"]
         logger.info("=== %s ===", instance_id)
 
-        agent, shell = _build_agent(cfg, llm, instance, memory)
+        agent = _build_agent(cfg.agent, instance)
         agent.run(_build_task_with_images(instance))
 
 
