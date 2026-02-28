@@ -37,7 +37,7 @@ class Agent:
             return None
         self.log_dir.mkdir(parents=True, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        return self.log_dir / f"run_{timestamp}.json"
+        return self.log_dir / f"code-agent_{timestamp}.json"
 
     @staticmethod
     def _save_trajectory(log_file: Path | None, messages: list[Message]) -> None:
