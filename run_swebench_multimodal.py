@@ -28,7 +28,7 @@ def _docker_image(instance: dict) -> str:
     return f"swebench/sweb.eval.x86_64.{instance['repo'].split('/')[0].lower()}_1776_{instance['instance_id'].split('__')[-1].lower()}"
 
 
-def _build_task(instance: dict) -> str:
+def _build_task(problem_statement: str) -> str:
     """Build the text task prompt from a SWE-bench instance."""
     return f"""
     Please write a minimal application that runs at port 8080 to reproduce the following issue.
@@ -53,8 +53,8 @@ def _build_task(instance: dict) -> str:
     - You MUST use the local project version of the library — do NOT use a version via npm/pip/CDN or use @latest from any CDN.
     - If the project needs a build step before it can be used, run that build step first, then reference the built artifact directly in your reproduction.
 
-    issue_statement:
-    {instance["problem_statement"]}
+    problem_statement:
+    {problem_statement}
 """
 
 
@@ -64,11 +64,21 @@ def _build_task_with_images(instance: dict) -> str | list:
     Returns a plain string when there are no images, or a list of OpenAI-style
     multimodal content blocks (text + image_url) when images are present.
     """
-    text = _build_task(instance)
+
     raw_images = json.loads(instance["image_assets"]).get("problem_statement") or []
+
+    problem_statement = instance["problem_statement"]
+
+    text = _build_task(problem_statement)
 
     if not raw_images:
         return text
+
+    image_index = "\n".join(f"  Image {i}: {url}" for i, url in enumerate(raw_images, 1))
+    text += (
+        f"\n\n{len(raw_images)} image(s) are attached after this text block, "
+        f"numbered in the order they appear in the issue description:\n{image_index}"
+    )
 
     content: list = [{"type": "text", "text": text}]
     for url in raw_images:
