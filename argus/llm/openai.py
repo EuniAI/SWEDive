@@ -60,7 +60,7 @@ class OpenAIClient(LLMClient):
             if t == "text":
                 out.append({"type": "text", "text": block["text"]})
             elif t == "image":
-                out.append({"type": "image_url", "image_url": block["image"]["url"]})
+                out.append({"type": "image_url", "image_url": {"url": block["image"]["url"]}})
             else:
                 out.append(block)
         return out
@@ -68,10 +68,19 @@ class OpenAIClient(LLMClient):
     @staticmethod
     def _convert_message(msg: Message) -> dict:
         if msg.role == "tool" and msg.tool_result:
+            output = msg.tool_result.output
+            if isinstance(output, list):
+                # OpenAI tool messages only support text; extract text parts only
+                text_parts = [
+                    b["text"] for b in output if isinstance(b, dict) and b.get("type") == "text"
+                ]
+                content = " ".join(text_parts)
+            else:
+                content = output
             return {
                 "role": "tool",
                 "tool_call_id": msg.tool_result.tool_call_id,
-                "content": msg.tool_result.output,
+                "content": content,
             }
 
         result: dict = {"role": msg.role}

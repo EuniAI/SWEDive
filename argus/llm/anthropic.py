@@ -83,7 +83,22 @@ class AnthropicClient(LLMClient):
                 out.append({"type": "text", "text": block["text"]})
             elif t == "image":
                 url = block["image"]["url"]
-                out.append({"type": "image", "source": {"type": "url", "url": url}})
+                if url.startswith("data:"):
+                    # data:<media_type>;base64,<data>
+                    header, data = url.split(",", 1)
+                    media_type = header.split(":")[1].split(";")[0]
+                    out.append(
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": media_type,
+                                "data": data,
+                            },
+                        }
+                    )
+                else:
+                    out.append({"type": "image", "source": {"type": "url", "url": url}})
             else:
                 out.append(block)
         return out
@@ -99,13 +114,18 @@ class AnthropicClient(LLMClient):
     @staticmethod
     def _convert_message(msg: Message) -> dict:
         if msg.role == "tool" and msg.tool_result:
+            output = msg.tool_result.output
+            if isinstance(output, list):
+                content_value = AnthropicClient._convert_content(output)
+            else:
+                content_value = output
             return {
                 "role": "user",
                 "content": [
                     {
                         "type": "tool_result",
                         "tool_use_id": msg.tool_result.tool_call_id,
-                        "content": msg.tool_result.output,
+                        "content": content_value,
                     }
                 ],
             }

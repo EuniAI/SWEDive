@@ -10,8 +10,8 @@ from pathlib import Path
 
 from datasets import load_dataset
 
-from argus import Agent, EverMindMemory
-from argus.config import AgentConfig, Config, LLMConfig
+from argus import Agent, EverMindMemory, WebAgent
+from argus.config import AgentConfig, Config, LLMConfig, WebAgentConfig
 from argus.llm.anthropic import AnthropicClient
 from argus.llm.base import LLMClient
 from argus.llm.openai import OpenAIClient
@@ -87,6 +87,67 @@ def _build_task_with_images(instance: dict) -> str | list:
     return content
 
 
+def _build_web_task(problem_statement: str) -> str:
+    """Build the text verification task prompt for the web-use agent."""
+    return f"""
+    A code agent has attempted to reproduce the following issue by starting a server on port 8080.
+    Your job is to visit http://localhost:8080, observe the running page, and judge whether the
+    issue has been correctly reproduced.
+
+    VERIFICATION STEPS:
+    1. Navigate to http://localhost:8080.
+    2. Take a screenshot to observe the current page state.
+    3. Compare what you see against the problem statement (and any reference images provided).
+    4. If the page requires interaction to trigger the bug (e.g. a click, scroll, or input),
+       perform those interactions and take additional screenshots as needed.
+    5. Return your verdict on a single line in EXACTLY this format:
+         VERDICT: REPRODUCED
+       or
+         VERDICT: NOT_REPRODUCED
+       followed by a clear explanation of what you observed and why you reached that conclusion.
+
+    IMPORTANT NOTES:
+    - Judge based on visual appearance and behaviour, not on source code.
+    - The reproduction does not need to be pixel-perfect; it just needs to demonstrate the
+      core symptom described in the issue (e.g. wrong rendering, missing element, broken layout).
+    - If the server is unreachable or returns an error page, verdict is NOT_REPRODUCED.
+    - If reference images from the original issue are attached, use them for comparison.
+
+    problem_statement:
+    {problem_statement}
+"""
+
+
+def _build_web_task_with_images(instance: dict) -> str | list:
+    """Build the web-agent verification task, attaching issue images when available.
+
+    The issue images serve as visual reference so the agent can compare the original
+    bug report screenshots against what is running at http://localhost:8080.
+
+    Returns a plain string when there are no images, or a multimodal content list
+    (text + image_url blocks) when images are present.
+    """
+    raw_images = json.loads(instance["image_assets"]).get("problem_statement") or []
+    problem_statement = instance["problem_statement"]
+
+    text = _build_web_task(problem_statement)
+
+    if not raw_images:
+        return text
+
+    image_index = "\n".join(f"  Image {i}: {url}" for i, url in enumerate(raw_images, 1))
+    text += (
+        f"\n\n{len(raw_images)} reference image(s) from the original issue report are attached "
+        f"below for comparison:\n{image_index}"
+    )
+
+    content: list = [{"type": "text", "text": text}]
+    for url in raw_images:
+        content.append({"type": "image", "image": {"url": url}})
+
+    return content
+
+
 def _build_llm(cfg: LLMConfig) -> LLMClient:
     """Instantiate the LLM client."""
     provider = cfg.provider.lower()
@@ -135,6 +196,19 @@ def _build_agent(cfg: AgentConfig, instance: dict) -> Agent:
     return agent
 
 
+def _build_web_agent(cfg: WebAgentConfig, instance_id: str) -> WebAgent:
+    """Instantiate the WebAgent for screenshot-based issue verification."""
+    llm = _build_llm(cfg.LLM)
+    log_dir = Path(cfg.log_dir) / instance_id if cfg.log_dir else None
+    return WebAgent(
+        llm=llm,
+        system_prompt=cfg.system_prompt,
+        max_steps=cfg.max_steps,
+        log_dir=log_dir,
+        headless=cfg.headless,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Argus on SWE-bench Multimodal")
     parser.add_argument("--config", default="config.yaml", help="Path to config.yaml")
@@ -162,6 +236,11 @@ def main() -> None:
 
         agent = _build_agent(cfg.agent, instance)
         agent.run(_build_task_with_images(instance))
+
+        logger.info("--- Web verification for %s ---", instance_id)
+        web_agent = _build_web_agent(cfg.web_agent, instance_id)
+        verdict = web_agent.run(_build_web_task_with_images(instance))
+        logger.info("[WebAgent] Verdict for %s: %s", instance_id, verdict)
 
 
 if __name__ == "__main__":

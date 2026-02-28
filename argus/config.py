@@ -53,7 +53,16 @@ class AgentConfig:
 class WebAgentConfig:
     """Configuration for the web-use verification agent."""
 
-    system_prompt: str = ""
+    system_prompt: str = (
+        "You are a web verification agent. Your job is to visit http://localhost:8080 "
+        "and determine whether the issue described in the task has been correctly reproduced.\n\n"
+        "Steps:\n"
+        "1. Navigate to http://localhost:8080\n"
+        "2. Take a screenshot to observe the current page state\n"
+        "3. Analyze the screenshot against the problem statement\n"
+        "4. If needed, interact with the page (click, scroll, type) to fully assess the reproduction\n"
+        "5. Return your verdict: REPRODUCED or NOT_REPRODUCED, followed by a clear explanation\n"
+    )
     headless: bool = True
     max_steps: int = 20
     log_dir: str | None = "logs/"

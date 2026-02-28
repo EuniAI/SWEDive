@@ -14,7 +14,7 @@ class ToolCall:
 @dataclass
 class ToolResult:
     tool_call_id: str
-    output: str
+    output: str | list
 
 
 @dataclass
@@ -41,7 +41,7 @@ class Message:
         return cls(role="assistant", content=content, tool_calls=tool_calls or [])
 
     @classmethod
-    def tool(cls, tool_call_id: str, output: str) -> Message:
+    def tool(cls, tool_call_id: str, output: str | list) -> Message:
         return cls(role="tool", tool_result=ToolResult(tool_call_id=tool_call_id, output=output))
 
     def to_dict(self) -> dict[str, Any]:
