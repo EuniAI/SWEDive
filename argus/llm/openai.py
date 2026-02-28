@@ -60,7 +60,7 @@ class OpenAIClient(LLMClient):
             if t == "text":
                 out.append({"type": "text", "text": block["text"]})
             elif t == "image":
-                out.append({"type": "image_url", "image_url": block["image_url"]})
+                out.append({"type": "image_url", "image_url": block["image"]["url"]})
             else:
                 out.append(block)
         return out

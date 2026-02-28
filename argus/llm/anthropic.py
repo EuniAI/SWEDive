@@ -82,7 +82,7 @@ class AnthropicClient(LLMClient):
             if t == "text":
                 out.append({"type": "text", "text": block["text"]})
             elif t == "image":
-                url = block["image_url"]["url"]
+                url = block["image"]["url"]
                 out.append({"type": "image", "source": {"type": "url", "url": url}})
             else:
                 out.append(block)

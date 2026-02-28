@@ -82,7 +82,7 @@ def _build_task_with_images(instance: dict) -> str | list:
 
     content: list = [{"type": "text", "text": text}]
     for url in raw_images:
-        content.append({"type": "image", "image_url": {"url": url}})
+        content.append({"type": "image", "image": {"url": url}})
 
     return content
 
