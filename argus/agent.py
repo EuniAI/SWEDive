@@ -30,6 +30,8 @@ class Agent:
         self.max_steps = max_steps
         self.log_dir = Path(log_dir) if log_dir is not None else None
         self.memory = memory
+        self._messages: list[Message] = []
+        self._log_file: Path | None = None
 
     def _init_log_file(self) -> Path | None:
         """Create log directory and return the log file path."""

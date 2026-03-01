@@ -41,6 +41,8 @@ class WebAgent:
         self.log_dir = Path(log_dir) if log_dir is not None else None
         # OpenAI tool messages cannot carry images; we send an extra user message instead.
         self._extra_image_as_user = isinstance(llm, OpenAIClient)
+        self._messages: list[Message] = []
+        self._log_file: Path | None = None
 
     # ------------------------------------------------------------------
     # Internal helpers
