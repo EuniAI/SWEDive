@@ -11,7 +11,7 @@ from pathlib import Path
 
 from datasets import load_dataset
 
-from argus import Agent, EverMindMemory, WebAgent
+from argus import Agent, AskWebAgentTool, EverMindMemory, WebAgent
 from argus.config import AgentConfig, Config, LLMConfig, WebAgentConfig
 from argus.llm.anthropic import AnthropicClient
 from argus.llm.base import LLMClient
@@ -44,12 +44,15 @@ def _build_task(problem_statement: str, port: int) -> str:
     - Actually start the server on port {port} by running the start command via your shell tool in the background (append & to the command).
     - The task is only complete when ALL of the following are confirmed:
       1. The server is responding on port {port} (curl -s http://localhost:{port} returns HTTP 200).
-      2. The returned page correctly reproduces the issue — run `curl -s http://localhost:{port}`
-         and inspect the HTML to verify:
-         - There are no obvious errors (missing files, wrong paths, placeholder content).
-         - You do NOT have to verify if exactly the bug is reproduced, just that the page looks like a reasonable attempt at reproducing the issue based on the problem statement and any provided images.
-         - Your reproduction will be verified by a web-use agent later!
-      3. If anything looks wrong, fix it and re-verify before declaring the task done.
+      2. The returned page correctly reproduces the issue. Use the ask_web_agent tool to get a
+         visual screenshot and description of the running page:
+           ask_web_agent(url="http://localhost:{port}", question="<what to look for>")
+         The web agent will navigate to the URL, take a screenshot, and describe what it sees.
+         Use its feedback to judge whether the reproduction looks correct and to fix any problems.
+         IMPORTANT: you may call ask_web_agent at most 5 times in total — use these calls wisely
+         (e.g. only after the server is confirmed up, and after each meaningful fix).
+      3. If anything looks wrong based on the web agent's feedback, fix it and call ask_web_agent
+         again to re-verify before declaring the task done.
 
     IMPORTANT LIBRARY VERSION REQUIREMENTS:
     - You MUST use the local project version of the library — do NOT use a version via npm/pip/CDN or use @latest from any CDN.
@@ -134,67 +137,6 @@ def _build_task_with_images(instance: dict, port: int) -> str | list:
     return content
 
 
-def _build_web_task(problem_statement: str, port) -> str:
-    """Build the text verification task prompt for the web-use agent."""
-    return f"""
-    A code agent has attempted to reproduce the following issue by starting a server on port {port}.
-    Your job is to visit http://localhost:{port}, observe the running page, and judge whether the
-    issue has been correctly reproduced.
-
-    VERIFICATION STEPS:
-    1. Navigate to http://localhost:{port}.
-    2. Take a screenshot to observe the current page state.
-    3. Compare what you see against the problem statement (and any reference images provided).
-    4. If the page requires interaction to trigger the bug (e.g. a click, scroll, or input),
-       perform those interactions and take additional screenshots as needed.
-    5. Return your verdict on a single line in EXACTLY this format:
-         VERDICT: REPRODUCED
-       or
-         VERDICT: NOT_REPRODUCED
-       followed by a clear explanation of what you observed and why you reached that conclusion.
-
-    IMPORTANT NOTES:
-    - Judge based on visual appearance and behaviour, not on source code.
-    - The reproduction does not need to be pixel-perfect; it just needs to demonstrate the
-      core symptom described in the issue (e.g. wrong rendering, missing element, broken layout).
-    - If the server is unreachable or returns an error page, verdict is NOT_REPRODUCED.
-    - If reference images from the original issue are attached, use them for comparison.
-
-    problem_statement:
-    {problem_statement}
-"""
-
-
-def _build_web_task_with_images(instance: dict, port: int) -> str | list:
-    """Build the web-agent verification task, attaching issue images when available.
-
-    The issue images serve as visual reference so the agent can compare the original
-    bug report screenshots against what is running at http://localhost:port.
-
-    Returns a plain string when there are no images, or a multimodal content list
-    (text + image_url blocks) when images are present.
-    """
-    raw_images = json.loads(instance["image_assets"]).get("problem_statement") or []
-    problem_statement = instance["problem_statement"]
-
-    text = _build_web_task(problem_statement, port)
-
-    if not raw_images:
-        return text
-
-    image_index = "\n".join(f"  Image {i}: {url}" for i, url in enumerate(raw_images, 1))
-    text += (
-        f"\n\n{len(raw_images)} reference image(s) from the original issue report are attached "
-        f"below for comparison:\n{image_index}"
-    )
-
-    content: list = [{"type": "text", "text": text}]
-    for url in raw_images:
-        content.append({"type": "image", "image": {"url": url}})
-
-    return content
-
-
 def _build_llm(cfg: LLMConfig) -> LLMClient:
     """Instantiate the LLM client."""
     provider = cfg.provider.lower()
@@ -215,7 +157,7 @@ def _build_llm(cfg: LLMConfig) -> LLMClient:
     raise ValueError(f"Unknown LLM provider: {cfg.provider!r}. Supported: openai, anthropic")
 
 
-def _build_agent(cfg: AgentConfig, instance: dict, port: int) -> Agent:
+def _build_agent(cfg: AgentConfig, instance: dict, port: int, web_agent: WebAgent) -> Agent:
     """Instantiate the agent with the appropriate tools, LLM, and memory (if enabled)."""
     shell = ShellTool(
         _docker_image(instance), workdir="/testbed", remove_on_cleanup=False, port=port
@@ -236,7 +178,7 @@ def _build_agent(cfg: AgentConfig, instance: dict, port: int) -> Agent:
 
     agent = Agent(
         llm=llm,
-        tools=[shell],
+        tools=[shell, AskWebAgentTool(web_agent)],
         system_prompt=cfg.system_prompt,
         max_steps=cfg.max_steps,
         log_dir=log_dir,
@@ -290,13 +232,9 @@ def main() -> None:
             port = random.randint(10000, 65535)
         used_port.append(port)
 
-        agent = _build_agent(cfg.agent, instance, port)
-        agent.run(_build_task_with_images(instance, port))
-
-        logger.info("--- Web verification for %s ---", instance_id)
         web_agent = _build_web_agent(cfg.web_agent, instance_id)
-        verdict = web_agent.run(_build_web_task_with_images(instance, port))
-        logger.info("[WebAgent] Verdict for %s: %s", instance_id, verdict)
+        agent = _build_agent(cfg.agent, instance, port, web_agent)
+        agent.run(_build_task_with_images(instance, port))
 
 
 if __name__ == "__main__":

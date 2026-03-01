@@ -98,27 +98,27 @@ class WebAgent:
         Returns:
             The final LLM response (verdict string).
         """
-        log_file = self._init_log_file()
-        messages: list[Message] = []
+        self._messages = []
+        self._log_file = self._init_log_file()
 
         if self.system_prompt:
-            messages.append(Message.system(self.system_prompt))
-        messages.append(Message.user(task))
+            self._messages.append(Message.system(self.system_prompt))
+        self._messages.append(Message.user(task))
 
         for step in range(self.max_steps):
             logger.info("[WebAgent] Step %d/%d", step + 1, self.max_steps)
-            response = self.llm.chat(messages, self.tool_list)
-            messages.append(response)
+            response = self.llm.chat(self._messages, self.tool_list)
+            self._messages.append(response)
 
             if not response.tool_calls:
-                self._save_trajectory(log_file, messages)
+                self._save_trajectory(self._log_file, self._messages)
                 return response.content or ""
 
             for tc in response.tool_calls:
                 tool = self.tools.get(tc.name)
                 if tool is None:
                     output = f"[error: unknown tool '{tc.name}']"
-                    messages.append(Message.tool(tc.id, output))
+                    self._messages.append(Message.tool(tc.id, output))
                 else:
                     logger.info("[WebAgent] Calling tool %s(%s)", tc.name, tc.arguments)
                     try:
@@ -126,7 +126,8 @@ class WebAgent:
                     except Exception as exc:
                         output = f"[error: {exc}]"
                     for msg in self._make_tool_messages(tc.id, output):
-                        messages.append(msg)
+                        self._messages.append(msg)
 
-        self._save_trajectory(log_file, messages)
-        return messages[-1].content or "[max steps reached]"
+            self._save_trajectory(self._log_file, self._messages)
+
+        return self._messages[-1].content or "[max steps reached]"

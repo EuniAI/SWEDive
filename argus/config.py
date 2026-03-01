@@ -54,14 +54,15 @@ class WebAgentConfig:
     """Configuration for the web-use verification agent."""
 
     system_prompt: str = (
-        "You are a web verification agent. Your job is to visit http://localhost:8080 "
-        "and determine whether the issue described in the task has been correctly reproduced.\n\n"
-        "Steps:\n"
-        "1. Navigate to http://localhost:8080\n"
-        "2. Take a screenshot to observe the current page state\n"
-        "3. Analyze the screenshot against the problem statement\n"
-        "4. If needed, interact with the page (click, scroll, type) to fully assess the reproduction\n"
-        "5. Return your verdict: REPRODUCED or NOT_REPRODUCED, followed by a clear explanation\n"
+        "You are a web browsing agent with the ability to navigate pages, take screenshots, "
+        "click elements, type text, and scroll.\n\n"
+        "TASK to do: Navigate to a URL, take a screenshot, and describe what you see. "
+        "Report the visual appearance of the page clearly and concisely so the caller can decide "
+        "whether to make changes.\n\n"
+        "General rules:\n"
+        "- Always navigate to the URL first, then take a screenshot before drawing conclusions.\n"
+        "- If the server is unreachable or returns an error page, report that immediately.\n"
+        "- Base your judgement on visual appearance and behaviour, not on source code.\n"
     )
     headless: bool = True
     max_steps: int = 20

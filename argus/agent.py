@@ -50,9 +50,8 @@ class Agent:
             json.dump(trajectory, f, ensure_ascii=False, indent=2)
 
     def run(self, task: str | list) -> str:
-        log_file = self._init_log_file()
-
-        messages: list[Message] = []
+        self._messages = []
+        self._log_file = self._init_log_file()
 
         # Extract plain text from multimodal task for memory/logging operations.
         task_text: str
@@ -72,22 +71,22 @@ class Agent:
             if memory_context:
                 system_content = f"{system_content}\n\n{memory_context}".lstrip()
         if system_content:
-            messages.append(Message.system(system_content))
+            self._messages.append(Message.system(system_content))
 
-        messages.append(Message.user(task))
+        self._messages.append(Message.user(task))
         if self.memory:
             self.memory.store(task_text, role="user")
 
         for step in range(self.max_steps):
             logger.info("Step %d/%d", step + 1, self.max_steps)
-            response = self.llm.chat(messages, self.tool_list)
-            messages.append(response)
+            response = self.llm.chat(self._messages, self.tool_list)
+            self._messages.append(response)
 
             if self.memory and response.content:
                 self.memory.store(response.content, role="assistant")
 
             if not response.tool_calls:
-                self._save_trajectory(log_file, messages)
+                self._save_trajectory(self._log_file, self._messages)
                 return response.content or ""
 
             for tc in response.tool_calls:
@@ -100,9 +99,10 @@ class Agent:
                         output = tool.execute(**tc.arguments)
                     except Exception as exc:
                         output = f"[error: {exc}]"
-                messages.append(Message.tool(tc.id, output))
+                self._messages.append(Message.tool(tc.id, output))
                 if self.memory:
                     self.memory.store(f"[tool:{tc.name}] {output}", role="user")
 
-        self._save_trajectory(log_file, messages)
-        return messages[-1].content or "[max steps reached]"
+            self._save_trajectory(self._log_file, self._messages)
+
+        return self._messages[-1].content or "[max steps reached]"
