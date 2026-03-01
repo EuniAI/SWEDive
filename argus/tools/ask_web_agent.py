@@ -23,6 +23,7 @@ class AskWebAgentTool(Tool):
         "Ask the web-browsing agent to solve a task by navigating to a URL and describing what it sees. "
         "Use this to verify that a page or server is working as expected. "
         "Returns a plain-text description of the page appearance."
+        "IMPORTANT: you may call this tool at most 5 times in total — use these calls wisely (e.g. only after the server is confirmed up, and after each meaningful fix)."
     )
     parameters = {
         "type": "object",

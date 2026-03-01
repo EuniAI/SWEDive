@@ -29,36 +29,35 @@ def _docker_image(instance: dict) -> str:
     return f"swebench/sweb.eval.x86_64.{instance['repo'].split('/')[0].lower()}_1776_{instance['instance_id'].split('__')[-1].lower()}"
 
 
-def _build_task(problem_statement: str, port: int) -> str:
+def _build_task(problem_statement: str, port: int, max_steps: int) -> str:
     """Build the text task prompt from a SWE-bench instance."""
     return f"""
-    Please write a minimal application that runs at port {port} to reproduce the following issue.
+    You are a software engineer tasked with fixing the following issue in a project.
+    
     Images related to the issue may also be provided, so please analyze the images if needed.
     The issue is related to the provided project, so please explore the project and understand the project first.
-    After understanding the project, please reproduce the issue by writing a minimal application that runs at port {port}.
+    You only have {max_steps} steps available to fix the issue, so use them wisely!
+    
+    Recommended Workflow:
+      1. Analyze the codebase by finding and reading relevant files
+      2. Create a minimal application running at port {port} to reproduce the issue
+      3. Edit the source code to resolve the issue
+      4. Verify your fix works by using your reproduction application again
+      5. Test edge cases to ensure your fix is robust
 
-    IMPORTANT EXECUTION REQUIREMENTS:
-    - Do NOT just describe or plan what to do. You must actually execute every step using your shell tool.
+    IMPORTANT REQUIREMENTS FOR REPRODUCTION APPLICATION:
     - Do NOT run blocking commands that take more than 60 seconds. Start servers/processes in the background (e.g. append & or use nohup) and return immediately.
-    - Write the necessary files (e.g. index.html, server script) by running shell commands (e.g. cat > file <<'EOF' ... EOF).
-    - Actually start the server on port {port} by running the start command via your shell tool in the background (append & to the command).
-    - The task is only complete when ALL of the following are confirmed:
+    - The reproduction task is only complete when ALL of the following are confirmed:
       1. The server is responding on port {port} (curl -s http://localhost:{port} returns HTTP 200).
-      2. The returned page correctly reproduces the issue. Use the ask_web_agent tool to get a
-         visual screenshot and description of the running page:
-           ask_web_agent(url="http://localhost:{port}", question="<what to look for>")
-         The web agent will navigate to the URL, take a screenshot, and describe what it sees.
-         Use its feedback to judge whether the reproduction looks correct and to fix any problems.
-         IMPORTANT: you may call ask_web_agent at most 5 times in total — use these calls wisely
-         (e.g. only after the server is confirmed up, and after each meaningful fix).
+      2. The returned page correctly reproduces the issue. Use the ask_web_agent tool to verify the page appearance and confirm the issue is reproduced based on the problem statement and any provided images.
       3. If anything looks wrong based on the web agent's feedback, fix it and call ask_web_agent
          again to re-verify before declaring the task done.
 
-    IMPORTANT LIBRARY VERSION REQUIREMENTS:
+    IMPORTANT LIBRARY VERSION REQUIREMENTS FOR REPRODUCTION APPLICATION:
     - You MUST use the local project version of the library — do NOT use a version via npm/pip/CDN or use @latest from any CDN.
     - If the project needs a build step before it can be used, run that build step first, then reference the built artifact directly in your reproduction.
 
-    problem_statement:
+    issue description:
     {problem_statement}
 """
 
@@ -108,7 +107,7 @@ def _build_resolve_task_with_images(instance: dict) -> str | list:
     return content
 
 
-def _build_task_with_images(instance: dict, port: int) -> str | list:
+def _build_task_with_images(instance: dict, port: int, max_steps: int) -> str | list:
     """Build the task prompt, attaching image_assets for VLM when available.
 
     Returns a plain string when there are no images, or a list of OpenAI-style
@@ -119,7 +118,7 @@ def _build_task_with_images(instance: dict, port: int) -> str | list:
 
     problem_statement = instance["problem_statement"]
 
-    text = _build_task(problem_statement, port)
+    text = _build_task(problem_statement, port, max_steps)
 
     if not raw_images:
         return text
@@ -234,7 +233,7 @@ def main() -> None:
 
         web_agent = _build_web_agent(cfg.web_agent, instance_id)
         agent = _build_agent(cfg.agent, instance, port, web_agent)
-        agent.run(_build_task_with_images(instance, port))
+        agent.run(_build_task_with_images(instance, port, cfg.agent.max_steps))
 
 
 if __name__ == "__main__":
