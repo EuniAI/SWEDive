@@ -37,6 +37,7 @@ class ShellTool(Tool):
         timeout: int = 60,
         workdir: str = "/testbed",
         remove_on_cleanup: bool = True,
+        port: int = 8080,
     ):
         self.image = image
         self.timeout = timeout
@@ -45,6 +46,7 @@ class ShellTool(Tool):
         self._client = docker.from_env()
         self._container: docker.models.containers.Container | None = None
         self._shell: pexpect.spawn | None = None
+        self._port: int = port
 
     def _ensure_shell(self) -> pexpect.spawn:
         """Start the container and open a persistent bash shell."""
@@ -60,7 +62,7 @@ class ShellTool(Tool):
                 detach=True,
                 tty=True,
                 working_dir=self.workdir,
-                ports={"8080/tcp": 8080},
+                ports={f"{self._port}/tcp": self._port},
             )
 
         # Open persistent shell via docker exec
