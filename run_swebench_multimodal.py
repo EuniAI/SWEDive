@@ -36,6 +36,7 @@ def _build_task(problem_statement: str, port: int, max_steps: int) -> str:
     
     Images related to the issue may also be provided, so please analyze the images if needed.
     The issue is related to the provided project, so please explore the project and understand the project first.
+    After the issue is fixed, you do NOT have to commit your code changes using git!
     You only have {max_steps} steps available to fix the issue, so use them wisely!
     
     Recommended Workflow:
@@ -60,51 +61,6 @@ def _build_task(problem_statement: str, port: int, max_steps: int) -> str:
     issue description:
     {problem_statement}
 """
-
-
-def _build_resolve_task(problem_statement: str) -> str:
-    """Build the text task prompt for fixing the reproduced issue."""
-    return f"""
-    The following issue has been reproduced in the project at /testbed.
-    Your task is to fix the issue by modifying the project source files.
-
-    STEPS:
-    1. Explore the project structure and understand the codebase.
-    2. Identify the root cause of the issue.
-    3. Apply a minimal fix to the relevant source files.
-    4. Run existing tests (if any) to confirm nothing is broken.
-    5. Output a git diff of your changes with: git diff
-
-    IMPORTANT:
-    - Fix only what is necessary to resolve the issue. Do not refactor unrelated code.
-    - The fix must be applied to the project source in /testbed.
-
-    problem_statement:
-    {problem_statement}
-"""
-
-
-def _build_resolve_task_with_images(instance: dict) -> str | list:
-    """Build the resolve task prompt, attaching issue images when available."""
-    raw_images = json.loads(instance["image_assets"]).get("problem_statement") or []
-    problem_statement = instance["problem_statement"]
-
-    text = _build_resolve_task(problem_statement)
-
-    if not raw_images:
-        return text
-
-    image_index = "\n".join(f"  Image {i}: {url}" for i, url in enumerate(raw_images, 1))
-    text += (
-        f"\n\n{len(raw_images)} image(s) are attached after this text block, "
-        f"numbered in the order they appear in the issue description:\n{image_index}"
-    )
-
-    content: list = [{"type": "text", "text": text}]
-    for url in raw_images:
-        content.append({"type": "image", "image": {"url": url}})
-
-    return content
 
 
 def _build_task_with_images(instance: dict, port: int, max_steps: int) -> str | list:
@@ -220,20 +176,39 @@ def main() -> None:
 
     logger.info("Running %d instances", len(dataset))
 
+    predictions_path = (
+        Path(cfg.agent.log_dir) / "predictions.jsonl" if cfg.agent.log_dir else Path("predictions.jsonl")
+    )
+    predictions_path.parent.mkdir(parents=True, exist_ok=True)
+
     used_port = []
-    for instance in dataset:
-        instance_id = instance["instance_id"]
-        logger.info("=== %s ===", instance_id)
+    with predictions_path.open("a", encoding="utf-8") as predictions_file:
+        for instance in dataset:
+            instance_id = instance["instance_id"]
+            logger.info("=== %s ===", instance_id)
 
-        # Find an available port for this instance's server to run on.
-        port = random.randint(10000, 65535)
-        while port in used_port:
+            # Find an available port for this instance's server to run on.
             port = random.randint(10000, 65535)
-        used_port.append(port)
+            while port in used_port:
+                port = random.randint(10000, 65535)
+            used_port.append(port)
 
-        web_agent = _build_web_agent(cfg.web_agent, instance_id)
-        agent = _build_agent(cfg.agent, instance, port, web_agent)
-        agent.run(_build_task_with_images(instance, port, cfg.agent.max_steps))
+            web_agent = _build_web_agent(cfg.web_agent, instance_id)
+            agent = _build_agent(cfg.agent, instance, port, web_agent)
+            agent.run(_build_task_with_images(instance, port, cfg.agent.max_steps))
+
+            # Generate and save git patch after agent finishes
+            shell = next((t for t in agent.tools if isinstance(t, ShellTool)), None)
+            if shell is not None:
+                patch = shell.execute(command="cd /testbed && git diff")
+                record = json.dumps({
+                    "instance_id": instance_id,
+                    "model_name_or_path": cfg.agent.LLM.model,
+                    "model_patch": patch,
+                })
+                predictions_file.write(record + "\n")
+                predictions_file.flush()
+                logger.info("Patch written to predictions for %s", instance_id)
 
 
 if __name__ == "__main__":
