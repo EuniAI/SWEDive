@@ -9,6 +9,7 @@ A minimal SWE-agent framework. Give an LLM a set of tools and let it autonomousl
 ```bash
 pip install -e .
 pip install -e ".[dev]"   # includes pytest, ruff
+playwright install chromium # for WebAgent dependencies
 ```
 
 ## Quick Start
