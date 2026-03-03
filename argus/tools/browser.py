@@ -17,13 +17,21 @@ class BrowserTool(Tool):
     """
 
     name = "browser"
-    description = "Control a web browser. Supported actions: navigate, screenshot, click, type, scroll, get_text."
+    description = "Control a web browser. Supported actions: navigate, screenshot, click, type, scroll, get_text, get_console_logs."
     parameters = {
         "type": "object",
         "properties": {
             "action": {
                 "type": "string",
-                "enum": ["navigate", "screenshot", "click", "type", "scroll", "get_text"],
+                "enum": [
+                    "navigate",
+                    "screenshot",
+                    "click",
+                    "type",
+                    "scroll",
+                    "get_text",
+                    "get_console_logs",
+                ],
                 "description": "The browser action to perform.",
             },
             "url": {"type": "string", "description": "URL to navigate to (navigate action)."},
@@ -54,6 +62,10 @@ class BrowserTool(Tool):
         self._playwright = self._playwright_ctx.start()
         self._browser = self._playwright.chromium.launch(headless=headless)
         self._page = self._browser.new_page()
+        self._console_logs: list[str] = []
+
+        self._page.on("console", lambda msg: self._console_logs.append(f"[{msg.type}] {msg.text}"))
+        self._page.on("pageerror", lambda err: self._console_logs.append(f"[pageerror] {err}"))
 
     def execute(self, action: str, **kwargs: Any) -> str:  # type: ignore[override]
         if action == "navigate":
@@ -85,6 +97,13 @@ class BrowserTool(Tool):
 
         if action == "get_text":
             return self._page.inner_text("body")
+
+        if action == "get_console_logs":
+            if not self._console_logs:
+                return "No console output."
+            logs = "\n".join(self._console_logs)
+            self._console_logs.clear()
+            return logs
 
         return f"[error: unknown action '{action}']"
 

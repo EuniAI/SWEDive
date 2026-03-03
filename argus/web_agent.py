@@ -114,6 +114,7 @@ class WebAgent:
                 self._save_trajectory(self._log_file, self._messages)
                 return response.content or ""
 
+            extra_messages: list[Message] = []
             for tc in response.tool_calls:
                 tool = self.tools.get(tc.name)
                 if tool is None:
@@ -125,8 +126,12 @@ class WebAgent:
                         output = tool.execute(**tc.arguments)
                     except Exception as exc:
                         output = f"[error: {exc}]"
-                    for msg in self._make_tool_messages(tc.id, output):
-                        self._messages.append(msg)
+                    msgs = self._make_tool_messages(tc.id, output)
+                    self._messages.append(msgs[0])
+                    extra_messages.extend(msgs[1:])
+            # Append extra messages (e.g. user image blocks for OpenAI) only after
+            # all tool results are in place, so the tool result block stays consecutive.
+            self._messages.extend(extra_messages)
 
             self._save_trajectory(self._log_file, self._messages)
 

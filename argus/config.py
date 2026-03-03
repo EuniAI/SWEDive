@@ -54,14 +54,13 @@ class WebAgentConfig:
     """Configuration for the web-use verification agent."""
 
     system_prompt: str = (
-        "You are a web browsing agent with the ability to navigate pages, take screenshots, "
+        "You are a web browsing agent with the ability to navigate pages, take screenshots,"
         "click elements, type text, and scroll.\n\n"
         "TASK to do: Navigate to a URL, take a screenshot, and describe what you see. "
-        "Report the visual appearance of the page clearly and concisely so the caller can decide "
-        "whether to make changes.\n\n"
+        "Report the visual appearance of the page clearly and concisely so the caller can decide whether to make changes.\n\n"
         "General rules:\n"
         "- Always navigate to the URL first, then take a screenshot before drawing conclusions.\n"
-        "- If the server is unreachable or returns an error page, report that immediately.\n"
+        "- If the server is unreachable or the page doesn't appear as expected, check console log and report that immediately.\n"
         "- Base your judgement on visual appearance and behaviour, not on source code.\n"
     )
     headless: bool = True

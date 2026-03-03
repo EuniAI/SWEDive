@@ -34,6 +34,8 @@ def _build_task(problem_statement: str, port: int, max_steps: int) -> str:
     return f"""
     You are a software engineer tasked with fixing the following issue in a project.
     
+    I have uploaded the project in /testbed, and you are now already in the /testbed directory in the terminal.
+    
     Images related to the issue may also be provided, so please analyze the images if needed.
     The issue is related to the provided project, so please explore the project and understand the project first.
     After the issue is fixed, you do NOT have to commit your code changes using git!
@@ -176,10 +178,7 @@ def main() -> None:
 
     logger.info("Running %d instances", len(dataset))
 
-    predictions_path = (
-        Path(cfg.agent.log_dir) / "predictions.jsonl" if cfg.agent.log_dir else Path("predictions.jsonl")
-    )
-    predictions_path.parent.mkdir(parents=True, exist_ok=True)
+    predictions_path = Path("predictions.jsonl")
 
     used_port = []
     with predictions_path.open("a", encoding="utf-8") as predictions_file:
@@ -198,14 +197,17 @@ def main() -> None:
             agent.run(_build_task_with_images(instance, port, cfg.agent.max_steps))
 
             # Generate and save git patch after agent finishes
-            shell = next((t for t in agent.tools if isinstance(t, ShellTool)), None)
+            logger.info("=== %s finished, saving results ===", instance_id)
+            shell = next((t for t in agent.tool_list if isinstance(t, ShellTool)), None)
             if shell is not None:
-                patch = shell.execute(command="cd /testbed && git diff")
-                record = json.dumps({
-                    "instance_id": instance_id,
-                    "model_name_or_path": cfg.agent.LLM.model,
-                    "model_patch": patch,
-                })
+                patch = shell.get_patch() or ""
+                record = json.dumps(
+                    {
+                        "instance_id": instance_id,
+                        "model_name_or_path": "Argus",
+                        "model_patch": patch,
+                    }
+                )
                 predictions_file.write(record + "\n")
                 predictions_file.flush()
                 logger.info("Patch written to predictions for %s", instance_id)

@@ -56,7 +56,10 @@ class AskWebAgentTool(Tool):
                 "No more web agent calls are allowed. Use curl or inspect HTML to verify instead."
             )
         self._call_count += 1
-        task = f"Navigate to {url} and take a screenshot. Describe what you see on the page."
+        task = (
+            f"Navigate to {url} and take a screenshot. "
+            f"Describe in detail what you see on the page and answer the question."
+        )
         if question:
             task += f" Pay special attention to: {question}"
         return self._web_agent.run(task)

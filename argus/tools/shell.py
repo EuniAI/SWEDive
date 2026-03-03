@@ -48,6 +48,13 @@ class ShellTool(Tool):
         self._shell: pexpect.spawn | None = None
         self._port: int = port
 
+    def get_patch(self) -> str | None:
+        """Return the git diff of /testbed via docker exec, bypassing the pexpect shell."""
+        if self._container is None:
+            return None
+        result = self._container.exec_run(["bash", "-c", "git -C /testbed diff"])
+        return result.output.decode("utf-8", errors="replace")
+
     def _ensure_shell(self) -> pexpect.spawn:
         """Start the container and open a persistent bash shell."""
         if self._shell is not None and self._shell.isalive():
