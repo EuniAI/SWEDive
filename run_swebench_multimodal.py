@@ -161,7 +161,9 @@ def _build_web_agent(cfg: WebAgentConfig, instance_id: str) -> WebAgent:
     )
 
 
-def _run_instance(cfg: Config, instance: dict, port: int, predictions_file, file_lock: threading.Lock) -> None:
+def _run_instance(
+    cfg: Config, instance: dict, port: int, predictions_file, file_lock: threading.Lock
+) -> None:
     """Run a single SWE-bench instance and write its prediction."""
     instance_id = instance["instance_id"]
     logger.info("=== %s starting (port %d) ===", instance_id, port)
@@ -230,9 +232,9 @@ def main() -> None:
     with predictions_path.open("a", encoding="utf-8") as predictions_file:
         with ThreadPoolExecutor(max_workers=args.workers) as executor:
             futures = {
-                executor.submit(_run_instance, cfg, instance, port, predictions_file, file_lock): instance[
-                    "instance_id"
-                ]
+                executor.submit(
+                    _run_instance, cfg, instance, port, predictions_file, file_lock
+                ): instance["instance_id"]
                 for instance, port in zip(dataset, instance_ports)
             }
             for future in as_completed(futures):
