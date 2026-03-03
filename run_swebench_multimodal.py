@@ -7,6 +7,8 @@ import argparse
 import json
 import logging
 import random
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from datasets import load_dataset
@@ -159,6 +161,32 @@ def _build_web_agent(cfg: WebAgentConfig, instance_id: str) -> WebAgent:
     )
 
 
+def _run_instance(cfg: Config, instance: dict, port: int, predictions_file, file_lock: threading.Lock) -> None:
+    """Run a single SWE-bench instance and write its prediction."""
+    instance_id = instance["instance_id"]
+    logger.info("=== %s starting (port %d) ===", instance_id, port)
+
+    web_agent = _build_web_agent(cfg.web_agent, instance_id)
+    agent = _build_agent(cfg.agent, instance, port, web_agent)
+    agent.run(_build_task_with_images(instance, port, cfg.agent.max_steps))
+
+    logger.info("=== %s finished, saving results ===", instance_id)
+    shell = next((t for t in agent.tool_list if isinstance(t, ShellTool)), None)
+    if shell is not None:
+        patch = shell.get_patch() or ""
+        record = json.dumps(
+            {
+                "instance_id": instance_id,
+                "model_name_or_path": "Argus",
+                "model_patch": patch,
+            }
+        )
+        with file_lock:
+            predictions_file.write(record + "\n")
+            predictions_file.flush()
+        logger.info("Patch written to predictions for %s", instance_id)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Argus on SWE-bench Multimodal")
     parser.add_argument("--config", default="config.yaml", help="Path to config.yaml")
@@ -169,6 +197,12 @@ def main() -> None:
         metavar="ID",
         help="Run only the specified instance IDs (runs all if omitted)",
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="Number of parallel workers (default: 1)",
+    )
     args = parser.parse_args()
 
     cfg = Config.from_yaml(Path(__file__).parent / args.config)
@@ -178,41 +212,35 @@ def main() -> None:
         keep = set(args.instance_ids)
         dataset = dataset.filter(lambda x: x["instance_id"] in keep)
 
-    logger.info("Running %d instances", len(dataset))
+    logger.info("Running %d instances with %d worker(s)", len(dataset), args.workers)
 
     predictions_path = Path("predictions.jsonl")
+    file_lock = threading.Lock()
 
-    used_port = []
-    with predictions_path.open("a", encoding="utf-8") as predictions_file:
-        for instance in dataset:
-            instance_id = instance["instance_id"]
-            logger.info("=== %s ===", instance_id)
-
-            # Find an available port for this instance's server to run on.
+    # Assign a unique port to each instance up front (thread-safe: done before threads start)
+    used_ports: set[int] = set()
+    instance_ports: list[int] = []
+    for _ in dataset:
+        port = random.randint(10000, 65535)
+        while port in used_ports:
             port = random.randint(10000, 65535)
-            while port in used_port:
-                port = random.randint(10000, 65535)
-            used_port.append(port)
+        used_ports.add(port)
+        instance_ports.append(port)
 
-            web_agent = _build_web_agent(cfg.web_agent, instance_id)
-            agent = _build_agent(cfg.agent, instance, port, web_agent)
-            agent.run(_build_task_with_images(instance, port, cfg.agent.max_steps))
-
-            # Generate and save git patch after agent finishes
-            logger.info("=== %s finished, saving results ===", instance_id)
-            shell = next((t for t in agent.tool_list if isinstance(t, ShellTool)), None)
-            if shell is not None:
-                patch = shell.get_patch() or ""
-                record = json.dumps(
-                    {
-                        "instance_id": instance_id,
-                        "model_name_or_path": "Argus",
-                        "model_patch": patch,
-                    }
-                )
-                predictions_file.write(record + "\n")
-                predictions_file.flush()
-                logger.info("Patch written to predictions for %s", instance_id)
+    with predictions_path.open("a", encoding="utf-8") as predictions_file:
+        with ThreadPoolExecutor(max_workers=args.workers) as executor:
+            futures = {
+                executor.submit(_run_instance, cfg, instance, port, predictions_file, file_lock): instance[
+                    "instance_id"
+                ]
+                for instance, port in zip(dataset, instance_ports)
+            }
+            for future in as_completed(futures):
+                instance_id = futures[future]
+                try:
+                    future.result()
+                except Exception:
+                    logger.exception("Instance %s failed", instance_id)
 
 
 if __name__ == "__main__":
