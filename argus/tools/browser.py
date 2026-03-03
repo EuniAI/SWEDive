@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 from typing import Any
 
@@ -56,47 +57,56 @@ class BrowserTool(Tool):
     }
 
     def __init__(self, headless: bool = True) -> None:
-        from playwright.sync_api import sync_playwright
+        from playwright.async_api import async_playwright
 
-        self._playwright_ctx = sync_playwright()
-        self._playwright = self._playwright_ctx.start()
-        self._browser = self._playwright.chromium.launch(headless=headless)
-        self._page = self._browser.new_page()
+        self._loop = asyncio.new_event_loop()
         self._console_logs: list[str] = []
 
-        self._page.on("console", lambda msg: self._console_logs.append(f"[{msg.type}] {msg.text}"))
-        self._page.on("pageerror", lambda err: self._console_logs.append(f"[pageerror] {err}"))
+        async def _init() -> None:
+            self._pw_ctx = async_playwright()
+            self._playwright = await self._pw_ctx.__aenter__()
+            self._browser = await self._playwright.chromium.launch(headless=headless)
+            self._page = await self._browser.new_page()
+            self._page.on(
+                "console", lambda msg: self._console_logs.append(f"[{msg.type}] {msg.text}")
+            )
+            self._page.on("pageerror", lambda err: self._console_logs.append(f"[pageerror] {err}"))
+
+        self._loop.run_until_complete(_init())
 
     def execute(self, action: str, **kwargs: Any) -> str:  # type: ignore[override]
+        return self._loop.run_until_complete(self._execute_async(action, **kwargs))
+
+    async def _execute_async(self, action: str, **kwargs: Any) -> str:
         if action == "navigate":
             url = kwargs.get("url", "")
-            self._page.goto(url, wait_until="domcontentloaded")
+            await self._page.goto(url, wait_until="domcontentloaded")
             return f"Navigated to {url}"
 
         if action == "screenshot":
-            png_bytes = self._page.screenshot(full_page=False)
+            png_bytes = await self._page.screenshot(full_page=False)
             b64 = base64.b64encode(png_bytes).decode()
             return f"{SCREENSHOT_MARKER}{b64}"
 
         if action == "click":
             selector = kwargs.get("selector", "")
-            self._page.click(selector)
+            await self._page.click(selector)
             return f"Clicked '{selector}'"
 
         if action == "type":
             selector = kwargs.get("selector", "")
             text = kwargs.get("text", "")
-            self._page.fill(selector, text)
+            await self._page.fill(selector, text)
             return f"Typed into '{selector}'"
 
         if action == "scroll":
             delta_x = kwargs.get("delta_x", 0)
             delta_y = kwargs.get("delta_y", 0)
-            self._page.mouse.wheel(delta_x, delta_y)
+            await self._page.mouse.wheel(delta_x, delta_y)
             return f"Scrolled ({delta_x}, {delta_y})"
 
         if action == "get_text":
-            return self._page.inner_text("body")
+            return await self._page.inner_text("body")
 
         if action == "get_console_logs":
             if not self._console_logs:
@@ -109,8 +119,17 @@ class BrowserTool(Tool):
 
     def cleanup(self) -> None:
         """Close the browser and stop the Playwright process."""
-        self._browser.close()
-        self._playwright.stop()
+
+        async def _cleanup() -> None:
+            await self._browser.close()
+            await self._pw_ctx.__aexit__(None, None, None)
+
+        try:
+            if not self._loop.is_closed():
+                self._loop.run_until_complete(_cleanup())
+        finally:
+            if not self._loop.is_closed():
+                self._loop.close()
 
     def __del__(self) -> None:
         self.cleanup()
