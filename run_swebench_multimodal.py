@@ -62,6 +62,8 @@ def _build_task(problem_statement: str, port: int, max_steps: int) -> str:
 
     issue description:
     {problem_statement}
+    
+    Please make changes to the codebase and fix the issue!
 """
 
 
