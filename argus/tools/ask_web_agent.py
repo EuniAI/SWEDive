@@ -59,6 +59,7 @@ class AskWebAgentTool(Tool):
         task = (
             f"Navigate to {url} and take a screenshot. "
             f"Describe in detail what you see on the page and answer the question."
+            f"If the page appears to be blank or not rendering, check console logs and include any error messages in your description. "
         )
         if question:
             task += f" Pay special attention to: {question}"

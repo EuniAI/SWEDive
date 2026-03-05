@@ -57,10 +57,13 @@ def _build_task(problem_statement: str, port: int, max_steps: int) -> str:
       2. The returned page correctly reproduces the issue. Use the ask_web_agent tool to verify the page appearance and confirm the issue is reproduced based on the problem statement and any provided images.
       3. If anything looks wrong based on the web agent's feedback, fix it and call ask_web_agent
          again to re-verify before declaring the task done.
+      4. If the project has a dev server or specific instructions to run the application, follow those instructions for your reproduction.
+      5. If the project does not have a dev server or specific instructions, you need to create a minimal reproduction application in /testbed/repro/.
 
     IMPORTANT LIBRARY VERSION REQUIREMENTS FOR REPRODUCTION APPLICATION:
     - You MUST use the local project version of the library — do NOT use a version via npm/pip/CDN or use @latest from any CDN.
     - If the project needs a build step before it can be used, run that build step first, then reference the built artifact directly in your reproduction.
+    - Do NOT install new packages (npm install, yarn add, pip install, etc.) inside the project directory — this would modify lock files and pollute the patch. Install any extra dependencies only inside /tmp/repro/ or similar temp locations.
 
     issue description:
     {problem_statement}

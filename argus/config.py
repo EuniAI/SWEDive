@@ -33,16 +33,8 @@ class MemoryConfig:
 class AgentConfig:
     """Configuration for the Agent loop."""
 
-    system_prompt: str = (
-        "You are a helpful assistant that can interact multiple times with a computer shell "
-        "to solve programming tasks.\n"
-        "You operate in a REPL (Read-Eval-Print Loop) environment where you must issue exactly "
-        "ONE command at a time.\n"
-        "Your response must contain exactly ONE bash code block with ONE command "
-        "(or commands connected with && or ||).\n"
-        "Please explain your reasoning process for each action you made.\n"
-    )
-    max_steps: int = 30
+    system_prompt: str = ""
+    max_steps: int = 80
     log_dir: str | None = "logs/"
     enable_memory: bool = False
     LLM: LLMConfig = field(default_factory=LLMConfig)
@@ -53,16 +45,7 @@ class AgentConfig:
 class WebAgentConfig:
     """Configuration for the web-use verification agent."""
 
-    system_prompt: str = (
-        "You are a web browsing agent with the ability to navigate pages, take screenshots,"
-        "click elements, type text, and scroll.\n\n"
-        "TASK to do: Navigate to a URL, take a screenshot, and describe what you see. "
-        "Report the visual appearance of the page clearly and concisely so the caller can decide whether to make changes.\n\n"
-        "General rules:\n"
-        "- Always navigate to the URL first, then take a screenshot before drawing conclusions.\n"
-        "- If the server is unreachable or the page doesn't appear as expected, check console log and report that immediately.\n"
-        "- Base your judgement on visual appearance and behaviour, not on source code.\n"
-    )
+    system_prompt: str = ""
     headless: bool = True
     max_steps: int = 20
     log_dir: str | None = "logs/"
