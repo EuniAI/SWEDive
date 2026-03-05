@@ -63,7 +63,7 @@ def _build_task(problem_statement: str, port: int, max_steps: int) -> str:
     IMPORTANT LIBRARY VERSION REQUIREMENTS FOR REPRODUCTION APPLICATION:
     - You MUST use the local project version of the library — do NOT use a version via npm/pip/CDN or use @latest from any CDN.
     - If the project needs a build step before it can be used, run that build step first, then reference the built artifact directly in your reproduction.
-    - Do NOT install new packages (npm install, yarn add, pip install, etc.) inside the project directory — this would modify lock files and pollute the patch. Install any extra dependencies only inside /tmp/repro/ or similar temp locations.
+    - Do NOT install new packages (npm install, yarn add, pip install, etc.) inside the project directory — this would modify lock files and pollute the patch.
 
     issue description:
     {problem_statement}
