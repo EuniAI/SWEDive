@@ -51,7 +51,7 @@ def _build_task(problem_statement: str, port: int, max_steps: int) -> str:
       5. Test edge cases to ensure your fix is robust
 
     IMPORTANT REQUIREMENTS FOR REPRODUCTION APPLICATION:
-    - Do NOT run blocking commands that take more than 60 seconds. Start servers/processes in the background (e.g. append & or use nohup) and return immediately.
+    - Do NOT run blocking commands that take more than 90 seconds. Start servers/processes in the background (e.g. append & or use nohup) and return immediately.
     - The reproduction task is only complete when ALL of the following are confirmed:
       1. The server is responding on port {port} (curl -s http://localhost:{port} returns HTTP 200).
       2. The returned page correctly reproduces the issue. Use the ask_web_agent tool to verify the page appearance and confirm the issue is reproduced based on the problem statement and any provided images.

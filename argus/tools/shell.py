@@ -34,7 +34,7 @@ class ShellTool(Tool):
     def __init__(
         self,
         image: str,
-        timeout: int = 60,
+        timeout: int = 90,
         workdir: str = "/testbed",
         remove_on_cleanup: bool = True,
         port: int = 8080,
