@@ -36,27 +36,19 @@ cp config.example.yaml config.yaml  # then fill in your api_key
 
 ---
 
-## Quick Start
-
-```bash
-python run_swebench_multimodal.py --config config.yaml
-```
-
----
-
 ## Running SWE-bench Multimodal
 
 `run_swebench_multimodal.py` evaluates Argus on the [SWE-bench Multimodal](https://huggingface.co/datasets/SWE-bench/SWE-bench_Multimodal) dataset.
 
 ```bash
 # Run all test instances
-python run_swebench_multimodal.py
+python run_swebench_multimodal.py --config config.yaml
 
 # Run specific instances
-python run_swebench_multimodal.py --instance-ids django__django-1234 flask__flask-5678
+python run_swebench_multimodal.py --config config.yaml --instance-ids django__django-1234 flask__flask-5678
 
 # Run on the dev split
-python run_swebench_multimodal.py --split dev
+python run_swebench_multimodal.py --config config.yaml --split dev
 ```
 
 JSON trajectory logs are saved under `logs/<instance_id>/` by default.
