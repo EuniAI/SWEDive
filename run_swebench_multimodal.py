@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import logging
 import random
@@ -219,7 +220,9 @@ def main() -> None:
 
     logger.info("Running %d instances with %d worker(s)", len(dataset), args.workers)
 
-    predictions_path = Path("predictions.jsonl")
+    predictions_path = Path(
+        f"predictions_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.jsonl"
+    )
     file_lock = threading.Lock()
 
     # Assign a unique port to each instance up front (thread-safe: done before threads start)
