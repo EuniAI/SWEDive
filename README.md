@@ -85,7 +85,3 @@ argus/
 ```
 
 `Agent.run()` calls `LLMClient.chat()` each step and dispatches any `ToolCall` objects to the matching `Tool.execute()`. The loop ends when the LLM replies without tool calls or `max_steps` is reached. **ShellTool** maintains a persistent bash session via `pexpect` — environment variables and working directory changes persist across calls. Port 8080 is forwarded from the container to localhost.
-
-## License
-
-MIT
