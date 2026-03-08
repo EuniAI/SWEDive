@@ -52,10 +52,16 @@ agent:
       sed -i '1,10s/old_string/new_string/g' filename
 
     ## Using ask_web_agent
+      - This tool is important for visually confirming reproduction and verifying fixes, please use it wisely during your fixing. 
+      - Do NOT call ask_web_agent to check if the reproduction server is running — use `curl -s -o /dev/null -w "%{http_code}" http://localhost:PORT` instead.
+      - Reserve ask_web_agent ONLY for: (1) confirming the issue is reproduced visually, (2) verifying a fix worked after editing source code.
       - Call ask_web_agent at most 1-2 times per verification cycle.
       - Each call should ask a specific, different question. Do NOT repeat the same question with different wording.
-      - If the result is ambiguous, act on your best interpretation rather than asking again.
-      - Once ask_web_agent confirms the fix is correct, stop verifying and conclude.
+
+    ## MANDATORY: Responding to ask_web_agent Errors (CRITICAL RULE)
+      - After EVERY ask_web_agent call, you MUST read its response.
+      - If the response indicates a FAIL or PARTIAL result, you MUST immediately analyze the failure reason and adjust your approach accordingly.
+      - Ignoring a FAIL/PARTIAL result and continuing anyway is a critical mistake — do not do it.
 
     ## Tool Output
       - If a tool result starts with "[Output was ... chars — summarized below]", the raw output was too long and has been automatically summarized for you. Treat the summary as the actual result and continue accordingly.
