@@ -4,12 +4,14 @@
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![LLM](https://img.shields.io/badge/LLM-OpenAI%20%7C%20Anthropic-orange.svg)
 
-**A minimal multimodal code agent framework.**
-Give an LLM a set of tools and let it autonomously loop through tool calls to solve real-world software engineering tasks.
+**A multimodal code agent that works together with web use agent.**
+Give an frontier agent a reliable tool to visually verify its code changes in a live browser environment.
 
 - **Multimodal** — captures browser screenshots and feeds them directly into the agent's context for visual verification
 - **Dual-agent collaboration** — a Code Agent fixes issues in a sandboxed Docker environment while a Web Agent visually verifies the result in a live browser
 - **Extensible tool system** — drop in any `Tool` subclass; built-in tools cover shell execution, browser control, and cross-agent delegation
+
+![Argus](docs/images/argus.png)
 
 ---
 
