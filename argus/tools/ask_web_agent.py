@@ -66,5 +66,5 @@ class AskWebAgentTool(Tool):
         )
         if question:
             task += f" Pay special attention to: {question}"
-        text, screenshot = self._web_agent.run_with_screenshot(task)
+        text, screenshot = self._web_agent.run_with_screenshot(Content(text=task))
         return Content(text=text, images=[screenshot] if screenshot else [])

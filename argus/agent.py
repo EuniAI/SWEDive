@@ -87,13 +87,15 @@ class Agent:
                 len(summary),
             )
             return Content(
-                text=f"{warning}[Output was {len(output.text)} chars — summarized below]\n{summary}"
+                text=f"{warning}[Output was {len(output.text)} chars — summarized below]\n{summary}",
+                images=output.images,
             )
         except Exception as exc:
             logger.warning("Failed to summarize tool output: %s", exc)
             truncated = output.text[: self.summarize_threshold]
             return Content(
-                text=f"{warning}{truncated}\n[...truncated from {len(output.text)} chars]"
+                text=f"{warning}{truncated}\n[...truncated from {len(output.text)} chars]",
+                images=output.images,
             )
 
     def run(self, task: Content) -> str:
