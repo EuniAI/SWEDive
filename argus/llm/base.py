@@ -36,6 +36,17 @@ class LLMClient(ABC):
         raise RuntimeError(f"LLM call failed after {self.max_retries} attempts") from last_exc
 
     @abstractmethod
+    def _convert_messages(self, messages: list[AnyMessage]) -> tuple[list[dict], str | None]:
+        """Convert internal messages to provider wire format.
+
+        Returns:
+            A tuple of ``(api_messages, system_prompt)``.  ``system_prompt`` is
+            ``None`` when the provider embeds the system turn inside the message
+            list (OpenAI) rather than as a separate parameter (Anthropic).
+        """
+        ...
+
+    @abstractmethod
     def _do_chat(self, messages: list[AnyMessage], tools: list[Tool]) -> AssistantMessage:
         """Perform a single LLM API call. Subclasses implement this."""
         ...

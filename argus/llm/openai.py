@@ -31,8 +31,34 @@ class OpenAIClient(LLMClient):
         self.temperature = temperature
         self.client = openai.OpenAI(api_key=api_key, base_url=base_url)
 
+    def _convert_messages(self, messages: list[AnyMessage]) -> tuple[list[dict], str | None]:
+        api_messages: list[dict] = []
+        i = 0
+        while i < len(messages):
+            m = messages[i]
+            if isinstance(m, ToolMessage):
+                # Process the entire consecutive batch of ToolMessages together so
+                # that the deferred image user-message is appended only after ALL
+                # tool results, preserving the order OpenAI requires.
+                batch_images: list[str] = []
+                while i < len(messages) and isinstance(messages[i], ToolMessage):
+                    tm = messages[i]
+                    api_messages.append(self._convert_message(tm))
+                    batch_images.extend(tm.tool_result.content.images)
+                    i += 1
+                if batch_images:
+                    blocks: list = [
+                        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}}
+                        for b64 in batch_images
+                    ]
+                    api_messages.append({"role": "user", "content": blocks})
+            else:
+                api_messages.append(self._convert_message(m))
+                i += 1
+        return api_messages, None
+
     def _do_chat(self, messages: list[AnyMessage], tools: list[Tool]) -> AssistantMessage:
-        api_messages = [self._convert_message(m) for m in messages]
+        api_messages, _ = self._convert_messages(messages)
         api_tools = [t.to_schema() for t in tools] if tools else None
 
         kwargs: dict = {"model": self.model, "messages": api_messages}

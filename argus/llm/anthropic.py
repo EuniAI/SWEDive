@@ -33,14 +33,39 @@ class AnthropicClient(LLMClient):
         self.temperature = temperature
         self.client = anthropic.Anthropic(api_key=api_key, base_url=base_url)
 
-    def _do_chat(self, messages: list[AnyMessage], tools: list[Tool]) -> AssistantMessage:
-        system = None
-        api_messages = []
-        for m in messages:
+    def _convert_messages(self, messages: list[AnyMessage]) -> tuple[list[dict], str | None]:
+        system: str | None = None
+        api_messages: list[dict] = []
+        i = 0
+        while i < len(messages):
+            m = messages[i]
             if isinstance(m, SystemMessage):
                 system = m.content
+                i += 1
+            elif isinstance(m, ToolMessage):
+                # Anthropic requires all tool results from one assistant turn to be
+                # batched into a single user message with multiple tool_result blocks.
+                # Consecutive ToolMessages that are separate user messages would
+                # violate the alternating-role constraint and cause an API error.
+                blocks: list[dict] = []
+                while i < len(messages) and isinstance(messages[i], ToolMessage):
+                    tr = messages[i].tool_result
+                    blocks.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": tr.tool_call_id,
+                            "content": AnthropicClient._convert_content(tr.content),
+                        }
+                    )
+                    i += 1
+                api_messages.append({"role": "user", "content": blocks})
             else:
                 api_messages.append(self._convert_message(m))
+                i += 1
+        return api_messages, system
+
+    def _do_chat(self, messages: list[AnyMessage], tools: list[Tool]) -> AssistantMessage:
+        api_messages, system = self._convert_messages(messages)
 
         api_tools = [self._convert_tool(t) for t in tools] if tools else []
 
