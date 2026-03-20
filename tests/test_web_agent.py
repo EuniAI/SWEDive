@@ -96,7 +96,7 @@ def test_unknown_tool_name_produces_error_content():
 
     agent = make_web_agent([step1, step2])
 
-    result = agent.run(Content(text="task"))
+    agent.run(Content(text="task"))
     tool_msgs = [m for m in agent._messages if isinstance(m, ToolMessage)]
     assert len(tool_msgs) == 1
     assert "unknown tool" in tool_msgs[0].tool_result.content.text

@@ -62,7 +62,7 @@ def test_tool_not_found_produces_error_in_tool_message():
     mock_llm = make_mock_llm(step1, step2)
     agent = Agent(llm=mock_llm, tools=[], max_steps=10)
 
-    result = agent.run(Content(text="task"))
+    agent.run(Content(text="task"))
     # Find tool message in history
     tool_msgs = [m for m in agent._messages if isinstance(m, ToolMessage)]
     assert len(tool_msgs) == 1
@@ -118,7 +118,7 @@ def test_tool_output_exceeds_threshold_calls_summarize(monkeypatch):
 
     monkeypatch.setattr(agent, "_summarize_output", spy_summarize)
 
-    result = agent.run(Content(text="task"))
+    agent.run(Content(text="task"))
     assert len(summarize_called) == 1
     assert summarize_called[0][0] == "big"
 
