@@ -6,6 +6,7 @@ import uuid
 import docker
 import pexpect
 
+from argus.data.content import Content
 from argus.tools.base import Tool
 
 logger = logging.getLogger(__name__)
@@ -89,12 +90,12 @@ class ShellTool(Tool):
 
         return self._shell
 
-    def execute(self, *, command: str) -> str:
+    def execute(self, *, command: str) -> Content:  # type: ignore[override]
         try:
             shell = self._ensure_shell()
         except Exception as exc:
             logger.error("Failed to start shell: %s", exc, exc_info=True)
-            return f"[error: failed to start shell: {exc}]"
+            return Content(text=f"[error: failed to start shell: {exc}]")
 
         marker = f"__ARGUS_DONE_{uuid.uuid4().hex[:8]}__"
 
@@ -123,7 +124,7 @@ class ShellTool(Tool):
 
             if exit_code != 0:
                 output += f"\n[exit code: {exit_code}]"
-            return output
+            return Content(text=output)
 
         except pexpect.TIMEOUT:
             # Kill stuck shell and restart next time
@@ -131,7 +132,7 @@ class ShellTool(Tool):
             if self._shell:
                 self._shell.close(force=True)
                 self._shell = None
-            return f"[error: command timed out after {self.timeout}s]"
+            return Content(text=f"[error: command timed out after {self.timeout}s]")
 
     def cleanup(self) -> None:
         """Close shell and optionally remove the container."""

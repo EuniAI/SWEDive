@@ -1,6 +1,14 @@
 from argus.agent import Agent
+from argus.data.content import Content
+from argus.data.message import (
+    AssistantMessage,
+    SystemMessage,
+    ToolCall,
+    ToolMessage,
+    ToolResult,
+    UserMessage,
+)
 from argus.llm.base import LLMClient
-from argus.schema import Message, ToolCall, ToolResult
 from argus.tools.ask_web_agent import AskWebAgentTool
 from argus.tools.base import Tool
 from argus.tools.shell import ShellTool
@@ -11,7 +19,11 @@ __all__ = [
     "Agent",
     "WebAgent",
     "AskWebAgentTool",
-    "Message",
+    "Content",
+    "SystemMessage",
+    "UserMessage",
+    "AssistantMessage",
+    "ToolMessage",
     "ToolCall",
     "ToolResult",
     "LLMClient",

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime
 import json
 import logging
@@ -12,10 +13,12 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+import requests
 from datasets import load_dataset
 
 from argus import Agent, AskWebAgentTool, EverMindMemory, WebAgent
 from argus.config import AgentConfig, Config, LLMConfig, WebAgentConfig
+from argus.data.content import Content
 from argus.llm.anthropic import AnthropicClient
 from argus.llm.base import LLMClient
 from argus.llm.openai import OpenAIClient
@@ -73,21 +76,24 @@ def _build_task(problem_statement: str, port: int, max_steps: int) -> str:
 """
 
 
-def _build_task_with_images(instance: dict, port: int, max_steps: int) -> str | list:
-    """Build the task prompt, attaching image_assets for VLM when available.
+def _fetch_image_b64(url: str) -> str | None:
+    """Download an image URL and return its base64-encoded PNG bytes."""
+    try:
+        resp = requests.get(url, timeout=15)
+        resp.raise_for_status()
+        return base64.b64encode(resp.content).decode()
+    except Exception as exc:
+        logger.warning("Failed to download image %s: %s", url, exc)
+        return None
 
-    Returns a plain string when there are no images, or a list of OpenAI-style
-    multimodal content blocks (text + image_url) when images are present.
-    """
 
-    raw_images = json.loads(instance["image_assets"]).get("problem_statement") or []
-
-    problem_statement = instance["problem_statement"]
-
-    text = _build_task(problem_statement, port, max_steps)
+def _build_task_with_images(instance: dict, port: int, max_steps: int) -> Content:
+    """Build the task prompt as a ``Content`` object, downloading any image assets."""
+    raw_images: list[str] = json.loads(instance["image_assets"]).get("problem_statement") or []
+    text = _build_task(instance["problem_statement"], port, max_steps)
 
     if not raw_images:
-        return text
+        return Content(text=text)
 
     image_index = "\n".join(f"  Image {i}: {url}" for i, url in enumerate(raw_images, 1))
     text += (
@@ -95,11 +101,8 @@ def _build_task_with_images(instance: dict, port: int, max_steps: int) -> str | 
         f"numbered in the order they appear in the issue description:\n{image_index}"
     )
 
-    content: list = [{"type": "text", "text": text}]
-    for url in raw_images:
-        content.append({"type": "image", "image": {"url": url}})
-
-    return content
+    images = [b64 for url in raw_images if (b64 := _fetch_image_b64(url)) is not None]
+    return Content(text=text, images=images)
 
 
 def _build_llm(cfg: LLMConfig) -> LLMClient:

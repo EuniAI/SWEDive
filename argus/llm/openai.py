@@ -4,8 +4,16 @@ import json
 
 import openai
 
+from argus.data.content import Content
+from argus.data.message import (
+    AnyMessage,
+    AssistantMessage,
+    SystemMessage,
+    ToolCall,
+    ToolMessage,
+    UserMessage,
+)
 from argus.llm.base import LLMClient
-from argus.schema import Message, ToolCall
 from argus.tools.base import Tool
 
 
@@ -23,7 +31,7 @@ class OpenAIClient(LLMClient):
         self.temperature = temperature
         self.client = openai.OpenAI(api_key=api_key, base_url=base_url)
 
-    def _do_chat(self, messages: list[Message], tools: list[Tool]) -> Message:
+    def _do_chat(self, messages: list[AnyMessage], tools: list[Tool]) -> AssistantMessage:
         api_messages = [self._convert_message(m) for m in messages]
         api_tools = [t.to_schema() for t in tools] if tools else None
 
@@ -47,57 +55,53 @@ class OpenAIClient(LLMClient):
                     )
                 )
 
-        return Message.assistant(content=choice.content, tool_calls=tool_calls)
+        return AssistantMessage(content=choice.content, tool_calls=tool_calls)
 
     @staticmethod
-    def _convert_content(content: str | list) -> str | list:
-        """Translate internal content blocks to OpenAI Chat Completions format."""
-        if isinstance(content, str):
-            return content
-        out = []
-        for block in content:
-            t = block.get("type")
-            if t == "text":
-                out.append({"type": "text", "text": block["text"]})
-            elif t == "image":
-                out.append({"type": "image_url", "image_url": {"url": block["image"]["url"]}})
-            else:
-                out.append(block)
-        return out
+    def _convert_content(content: Content) -> str | list:
+        """Translate a Content object to OpenAI Chat Completions format."""
+        if not content.images:
+            return content.text
+        blocks: list = [{"type": "text", "text": content.text}] if content.text else []
+        for b64 in content.images:
+            blocks.append(
+                {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}}
+            )
+        return blocks
 
     @staticmethod
-    def _convert_message(msg: Message) -> dict:
-        if msg.role == "tool" and msg.tool_result:
-            output = msg.tool_result.output
-            if isinstance(output, list):
-                # OpenAI tool messages only support text; extract text parts only
-                text_parts = [
-                    b["text"] for b in output if isinstance(b, dict) and b.get("type") == "text"
-                ]
-                content = " ".join(text_parts)
-            else:
-                content = output
+    def _convert_message(msg: AnyMessage) -> dict:
+        if isinstance(msg, ToolMessage):
+            tr = msg.tool_result
+            # OpenAI tool messages are text-only; images cannot be carried here.
             return {
                 "role": "tool",
-                "tool_call_id": msg.tool_result.tool_call_id,
-                "content": content,
+                "tool_call_id": tr.tool_call_id,
+                "content": tr.content.text,
             }
 
-        result: dict = {"role": msg.role}
-        if msg.content is not None:
-            result["content"] = OpenAIClient._convert_content(msg.content)
+        if isinstance(msg, AssistantMessage):
+            result: dict = {"role": "assistant"}
+            if msg.content is not None:
+                result["content"] = msg.content
+            if msg.tool_calls:
+                result["tool_calls"] = [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {
+                            "name": tc.name,
+                            "arguments": json.dumps(tc.arguments),
+                        },
+                    }
+                    for tc in msg.tool_calls
+                ]
+            return result
 
-        if msg.tool_calls:
-            result["tool_calls"] = [
-                {
-                    "id": tc.id,
-                    "type": "function",
-                    "function": {
-                        "name": tc.name,
-                        "arguments": json.dumps(tc.arguments),
-                    },
-                }
-                for tc in msg.tool_calls
-            ]
+        if isinstance(msg, UserMessage):
+            return {"role": "user", "content": OpenAIClient._convert_content(msg.content)}
 
-        return result
+        if isinstance(msg, SystemMessage):
+            return {"role": "system", "content": msg.content}
+
+        raise ValueError(f"Unexpected message type: {type(msg)}")

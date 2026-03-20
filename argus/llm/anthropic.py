@@ -4,8 +4,16 @@ import json
 
 import anthropic
 
+from argus.data.content import Content
+from argus.data.message import (
+    AnyMessage,
+    AssistantMessage,
+    SystemMessage,
+    ToolCall,
+    ToolMessage,
+    UserMessage,
+)
 from argus.llm.base import LLMClient
-from argus.schema import Message, ToolCall
 from argus.tools.base import Tool
 
 
@@ -25,11 +33,11 @@ class AnthropicClient(LLMClient):
         self.temperature = temperature
         self.client = anthropic.Anthropic(api_key=api_key, base_url=base_url)
 
-    def _do_chat(self, messages: list[Message], tools: list[Tool]) -> Message:
+    def _do_chat(self, messages: list[AnyMessage], tools: list[Tool]) -> AssistantMessage:
         system = None
         api_messages = []
         for m in messages:
-            if m.role == "system":
+            if isinstance(m, SystemMessage):
                 system = m.content
             else:
                 api_messages.append(self._convert_message(m))
@@ -66,42 +74,22 @@ class AnthropicClient(LLMClient):
                     )
                 )
 
-        return Message.assistant(
-            content=content_text or None,
-            tool_calls=tool_calls,
-        )
+        return AssistantMessage(content=content_text or None, tool_calls=tool_calls)
 
     @staticmethod
-    def _convert_content(content: str | list | None) -> str | list:
-        """Translate internal content blocks to Anthropic Messages format."""
-        if not isinstance(content, list):
-            return content or ""
-        out = []
-        for block in content:
-            t = block.get("type")
-            if t == "text":
-                out.append({"type": "text", "text": block["text"]})
-            elif t == "image":
-                url = block["image"]["url"]
-                if url.startswith("data:"):
-                    # data:<media_type>;base64,<data>
-                    header, data = url.split(",", 1)
-                    media_type = header.split(":")[1].split(";")[0]
-                    out.append(
-                        {
-                            "type": "image",
-                            "source": {
-                                "type": "base64",
-                                "media_type": media_type,
-                                "data": data,
-                            },
-                        }
-                    )
-                else:
-                    out.append({"type": "image", "source": {"type": "url", "url": url}})
-            else:
-                out.append(block)
-        return out
+    def _convert_content(content: Content) -> str | list:
+        """Translate a Content object to Anthropic Messages format."""
+        if not content.images:
+            return content.text
+        blocks: list = [{"type": "text", "text": content.text}] if content.text else []
+        for b64 in content.images:
+            blocks.append(
+                {
+                    "type": "image",
+                    "source": {"type": "base64", "media_type": "image/png", "data": b64},
+                }
+            )
+        return blocks
 
     @staticmethod
     def _convert_tool(tool: Tool) -> dict:
@@ -112,25 +100,21 @@ class AnthropicClient(LLMClient):
         }
 
     @staticmethod
-    def _convert_message(msg: Message) -> dict:
-        if msg.role == "tool" and msg.tool_result:
-            output = msg.tool_result.output
-            if isinstance(output, list):
-                content_value = AnthropicClient._convert_content(output)
-            else:
-                content_value = output
+    def _convert_message(msg: AnyMessage) -> dict:
+        if isinstance(msg, ToolMessage):
+            tr = msg.tool_result
             return {
                 "role": "user",
                 "content": [
                     {
                         "type": "tool_result",
-                        "tool_use_id": msg.tool_result.tool_call_id,
-                        "content": content_value,
+                        "tool_use_id": tr.tool_call_id,
+                        "content": AnthropicClient._convert_content(tr.content),
                     }
                 ],
             }
 
-        if msg.role == "assistant" and msg.tool_calls:
+        if isinstance(msg, AssistantMessage):
             content = []
             if msg.content:
                 content.append({"type": "text", "text": msg.content})
@@ -145,4 +129,8 @@ class AnthropicClient(LLMClient):
                 )
             return {"role": "assistant", "content": content}
 
-        return {"role": msg.role, "content": AnthropicClient._convert_content(msg.content)}
+        if isinstance(msg, UserMessage):
+            return {"role": "user", "content": AnthropicClient._convert_content(msg.content)}
+
+        # Should not be reached (SystemMessage is handled before this call)
+        raise ValueError(f"Unexpected message type: {type(msg)}")
