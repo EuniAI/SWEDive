@@ -126,19 +126,6 @@ class AnthropicClient(LLMClient):
 
     @staticmethod
     def _convert_message(msg: AnyMessage) -> dict:
-        if isinstance(msg, ToolMessage):
-            tr = msg.tool_result
-            return {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "tool_result",
-                        "tool_use_id": tr.tool_call_id,
-                        "content": AnthropicClient._convert_content(tr.content),
-                    }
-                ],
-            }
-
         if isinstance(msg, AssistantMessage):
             content = []
             if msg.content:
