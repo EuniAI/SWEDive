@@ -68,6 +68,8 @@ class OpenAIClient(LLMClient):
             kwargs["temperature"] = self.temperature
 
         response = self.client.chat.completions.create(**kwargs)
+        if not response.choices:
+            raise RuntimeError(f"API returned no choices (choices={response.choices!r})")
         choice = response.choices[0].message
 
         tool_calls = []
