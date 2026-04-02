@@ -151,6 +151,7 @@ def _build_agent(cfg: AgentConfig, instance: dict, port: int, web_agent: WebAgen
         max_steps=cfg.max_steps,
         log_dir=log_dir,
         memory=memory,
+        summarize_threshold=cfg.summarize_threshold,
     )
     return agent
 

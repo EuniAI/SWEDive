@@ -37,6 +37,7 @@ class AgentConfig:
     max_steps: int = 80
     log_dir: str | None = "logs/"
     enable_memory: bool = False
+    summarize_threshold: int = 7000
     LLM: LLMConfig = field(default_factory=LLMConfig)
     Memory: MemoryConfig = field(default_factory=MemoryConfig)
 
