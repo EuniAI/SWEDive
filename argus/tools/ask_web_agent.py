@@ -59,12 +59,17 @@ class AskWebAgentTool(Tool):
                 )
             )
         self._call_count += 1
-        task = (
-            f"Navigate to {url} and take a screenshot. "
-            f"Describe in detail what you see on the page and answer the question. "
-            f"If the page appears to be blank or not rendering, check console logs and include any error messages in your description."
-        )
+        task = ""
         if question:
-            task += f" Pay special attention to: {question}"
+            task += f"QUESTION TO ANSWER: {question}\n\n"
+        task += f"URL: {url}\n\n"
+        task += (
+            "Steps:\n"
+            "1. Navigate to the URL and take a screenshot.\n"
+            "2. If the page is blank or shows errors, get console logs and report the exact error messages.\n"
+            "3. If the question requires interaction (clicking buttons, typing values, scrolling), perform those actions and take screenshots to capture the result.\n"
+            "4. Use get_text to read specific values if visual inspection is not precise enough.\n"
+            "5. End your response with a one-line verdict: PASS, FAIL, or PARTIAL — and explain why with specific evidence (values seen, errors found, etc.)."
+        )
         text, screenshot = self._web_agent.run_with_screenshot(Content(text=task))
         return Content(text=text, images=[screenshot] if screenshot else [])

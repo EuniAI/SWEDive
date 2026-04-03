@@ -18,7 +18,11 @@ class BrowserTool(Tool):
     """
 
     name = "browser"
-    description = "Control a web browser. Supported actions: navigate, screenshot, click, type, scroll, get_text, get_console_logs."
+    description = (
+        "Control a web browser. Supported actions: "
+        "navigate, screenshot, click, dblclick, hover, drag_and_drop, type, press, scroll, "
+        "reload, get_text, get_console_logs."
+    )
     parameters = {
         "type": "object",
         "properties": {
@@ -28,8 +32,13 @@ class BrowserTool(Tool):
                     "navigate",
                     "screenshot",
                     "click",
+                    "dblclick",
+                    "hover",
+                    "drag_and_drop",
                     "type",
+                    "press",
                     "scroll",
+                    "reload",
                     "get_text",
                     "get_console_logs",
                 ],
@@ -38,11 +47,25 @@ class BrowserTool(Tool):
             "url": {"type": "string", "description": "URL to navigate to (navigate action)."},
             "selector": {
                 "type": "string",
-                "description": "CSS selector for the target element (click, type actions).",
+                "description": (
+                    "CSS selector for the target element "
+                    "(click, dblclick, hover, drag_and_drop source, type, press actions)."
+                ),
+            },
+            "target_selector": {
+                "type": "string",
+                "description": "CSS selector for the drop target element (drag_and_drop action).",
             },
             "text": {
                 "type": "string",
                 "description": "Text to enter into the element (type action).",
+            },
+            "key": {
+                "type": "string",
+                "description": (
+                    "Key or key combination to press, e.g. 'Enter', 'ArrowDown', 'Control+a' "
+                    "(press action). Uses Playwright key names."
+                ),
             },
             "delta_x": {
                 "type": "number",
@@ -93,17 +116,46 @@ class BrowserTool(Tool):
             await self._page.click(selector)
             return Content(text=f"Clicked '{selector}'")
 
+        if action == "dblclick":
+            selector = kwargs.get("selector", "")
+            await self._page.dblclick(selector)
+            return Content(text=f"Double-clicked '{selector}'")
+
+        if action == "hover":
+            selector = kwargs.get("selector", "")
+            await self._page.hover(selector)
+            return Content(text=f"Hovered over '{selector}'")
+
+        if action == "drag_and_drop":
+            selector = kwargs.get("selector", "")
+            target_selector = kwargs.get("target_selector", "")
+            await self._page.drag_and_drop(selector, target_selector)
+            return Content(text=f"Dragged '{selector}' to '{target_selector}'")
+
         if action == "type":
             selector = kwargs.get("selector", "")
             text = kwargs.get("text", "")
             await self._page.fill(selector, text)
             return Content(text=f"Typed into '{selector}'")
 
+        if action == "press":
+            selector = kwargs.get("selector", "")
+            key = kwargs.get("key", "")
+            if selector:
+                await self._page.press(selector, key)
+            else:
+                await self._page.keyboard.press(key)
+            return Content(text=f"Pressed '{key}'" + (f" on '{selector}'" if selector else ""))
+
         if action == "scroll":
             delta_x = kwargs.get("delta_x", 0)
             delta_y = kwargs.get("delta_y", 0)
             await self._page.mouse.wheel(delta_x, delta_y)
             return Content(text=f"Scrolled ({delta_x}, {delta_y})")
+
+        if action == "reload":
+            await self._page.reload(wait_until="domcontentloaded")
+            return Content(text="Page reloaded.")
 
         if action == "get_text":
             return Content(text=await self._page.inner_text("body"))

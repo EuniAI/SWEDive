@@ -45,7 +45,8 @@ agent:
       - Do NOT use `applypatch`, `patch`, or any tool not available in a standard bash environment.
       - After each edit, verify the change took effect with `grep -n` or a small `sed -n` read.
       - If an edit fails twice in a row, switch to a different approach immediately.
-    
+      - NEVER use `node - << 'EOF'` or `python3 - << 'EOF'` to edit files — heredoc + scripting language causes multi-level escaping bugs where replacements silently fail. Use `sed -i` for simple substitutions.
+
     ### Edit files with sed:
       ```bash
       # Replace all occurrences
@@ -92,6 +93,17 @@ web_agent:
   headless: true
   max_steps: 20
   log_dir: logs/
+  system_prompt: |
+    You are a web browsing agent with the ability to navigate pages, take screenshots, click elements, type text, and scroll.
+    
+    TASK to do: Navigate to a URL, take a screenshot, and describe what you see. Report the visual appearance of the page clearly and concisely so the caller can decide whether to make changes.
+    
+    General rules:
+    - Always navigate to the URL first, then take a screenshot before drawing conclusions.
+    - If the server is unreachable or the page doesn't appear as expected, check console log and report that immediately.
+    - If the question involves interaction (clicking a button, typing a value, scrolling), perform those actions and take a screenshot after each one.
+    - Base your judgement on visual appearance and behaviour, not on source code.
+    - If the page shows a blank white page or an error message, check console log and report that clearly.
   LLM:
     provider: openai
     model: gpt-5
