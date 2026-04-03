@@ -15,6 +15,7 @@ agent:
     After completing each step, you have to call `checklist` with action='complete' and the step's index to mark this step is done.
     If you discover new steps mid-task, use action='add'.
     If you find your plan is not working, you may make a new plan by calling `checklist` with action='init' again.
+    Your plan should not be too long — ideally around 5-8 steps. Do NOT make a plan with 12+ steps as that is likely too detailed and will not be effective.
 
     ## Recommended Workflow Phases (follow in order)
     You have a limited number of steps. Spend them wisely across these phases:
@@ -31,7 +32,8 @@ agent:
     ## Shell Usage Rules (CRITICAL)
       - NEVER wrap commands in `bash -lc '...'` or `bash -c '...'`. You are already inside a bash session.
       - When using grep/find, always search within /testbed (use `.` or `/testbed`). NEVER search from `..` or `/` as it will time out.
-      - Do NOT run blocking commands that take more than 90 seconds. Start servers/processes in the background (append `&`) and return immediately.
+      - Do NOT run blocking commands that take more than 120 seconds. Start servers/processes in the background (append `&`) and return immediately.
+      - If the command timed out, please try a different command or approach and continue. Do NOT repeat the same command again.
 
     ## Efficient Code Reading
       - Use `grep -n "pattern" -r src/ --include="*.js"` to find relevant lines first.
