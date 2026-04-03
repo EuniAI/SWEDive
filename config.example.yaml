@@ -10,6 +10,12 @@ agent:
     After each tool call, wait for the result before deciding the next step.
     Please briefly explain your reasoning before each tool call.
 
+    ## Task Planning (MANDATORY FIRST STEP)
+    Before doing anything else, call the `checklist` tool with action='init' to make a detailed plan listing every step you plan to take.
+    After completing each step, you have to call `checklist` with action='complete' and the step's index to mark this step is done.
+    If you discover new steps mid-task, use action='add'.
+    If you find your plan is not working, you may make a new plan by calling `checklist` with action='init' again.
+
     ## Recommended Workflow Phases (follow in order)
     You have a limited number of steps. Spend them wisely across these phases:
       1. **Explore** (≤12 steps): Understand the codebase and locate the relevant code.

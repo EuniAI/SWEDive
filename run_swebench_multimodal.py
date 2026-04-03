@@ -22,6 +22,7 @@ from argus.data.content import Content
 from argus.llm.anthropic import AnthropicClient
 from argus.llm.base import LLMClient
 from argus.llm.openai import OpenAIClient
+from argus.tools.checklist import ChecklistTool
 from argus.tools.shell import ShellTool
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -146,7 +147,7 @@ def _build_agent(cfg: AgentConfig, instance: dict, port: int, web_agent: WebAgen
 
     agent = Agent(
         llm=llm,
-        tools=[shell, AskWebAgentTool(web_agent)],
+        tools=[ChecklistTool(), shell, AskWebAgentTool(web_agent)],
         system_prompt=cfg.system_prompt,
         max_steps=cfg.max_steps,
         log_dir=log_dir,
