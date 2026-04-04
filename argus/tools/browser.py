@@ -11,10 +11,12 @@ from argus.tools.base import Tool
 class BrowserTool(Tool):
     """Control a headless Chromium browser via Playwright.
 
-    Supports navigate, screenshot, click, type, scroll, get_text, and
-    get_console_logs actions. The ``screenshot`` action returns a ``Content``
-    object with the PNG image attached; all other actions return text-only
-    ``Content``.
+    Supports navigate, screenshot, click, dblclick, hover, drag_and_drop,
+    type, press, scroll, reload, get_text, and get_console_logs actions.
+    For ``hover`` and ``click``, pass ``x``/``y`` pixel coordinates to target
+    canvas elements or precise positions; otherwise pass a CSS ``selector``.
+    The ``screenshot`` action returns a ``Content`` object with the PNG image
+    attached; all other actions return text-only ``Content``.
     """
 
     name = "browser"
@@ -41,15 +43,35 @@ class BrowserTool(Tool):
                     "reload",
                     "get_text",
                     "get_console_logs",
+                    "get_element_bounds",
                 ],
-                "description": "The browser action to perform.",
+                "description": (
+                    "The browser action to perform. "
+                    "Use get_element_bounds to get the pixel position and size of an element "
+                    "(e.g. a canvas), then use those coordinates with hover or click."
+                ),
             },
             "url": {"type": "string", "description": "URL to navigate to (navigate action)."},
             "selector": {
                 "type": "string",
                 "description": (
                     "CSS selector for the target element "
-                    "(click, dblclick, hover, drag_and_drop source, type, press actions)."
+                    "(click, dblclick, hover, drag_and_drop source, type, press actions). "
+                    "For hover and click, x/y coordinates take precedence over selector."
+                ),
+            },
+            "x": {
+                "type": "number",
+                "description": (
+                    "Absolute x coordinate in pixels for hover or click. "
+                    "Use instead of selector for canvas elements or precise positions."
+                ),
+            },
+            "y": {
+                "type": "number",
+                "description": (
+                    "Absolute y coordinate in pixels for hover or click. "
+                    "Use instead of selector for canvas elements or precise positions."
                 ),
             },
             "target_selector": {
@@ -112,6 +134,10 @@ class BrowserTool(Tool):
             return Content(text="Screenshot captured.", images=[b64])
 
         if action == "click":
+            x, y = kwargs.get("x"), kwargs.get("y")
+            if x is not None and y is not None:
+                await self._page.mouse.click(x, y)
+                return Content(text=f"Clicked at ({x}, {y})")
             selector = kwargs.get("selector", "")
             await self._page.click(selector)
             return Content(text=f"Clicked '{selector}'")
@@ -122,6 +148,10 @@ class BrowserTool(Tool):
             return Content(text=f"Double-clicked '{selector}'")
 
         if action == "hover":
+            x, y = kwargs.get("x"), kwargs.get("y")
+            if x is not None and y is not None:
+                await self._page.mouse.move(x, y)
+                return Content(text=f"Hovered at ({x}, {y})")
             selector = kwargs.get("selector", "")
             await self._page.hover(selector)
             return Content(text=f"Hovered over '{selector}'")
@@ -159,6 +189,23 @@ class BrowserTool(Tool):
 
         if action == "get_text":
             return Content(text=await self._page.inner_text("body"))
+
+        if action == "get_element_bounds":
+            selector = kwargs.get("selector", "")
+            el = await self._page.query_selector(selector)
+            if el is None:
+                return Content(text=f"[error: element not found for selector '{selector}']")
+            box = await el.bounding_box()
+            if box is None:
+                return Content(text=f"[error: element '{selector}' has no bounding box (hidden?)]")
+            return Content(
+                text=(
+                    f"Element '{selector}' bounds: "
+                    f"x={box['x']:.0f}, y={box['y']:.0f}, "
+                    f"width={box['width']:.0f}, height={box['height']:.0f}. "
+                    f"Center: ({box['x'] + box['width'] / 2:.0f}, {box['y'] + box['height'] / 2:.0f})"
+                )
+            )
 
         if action == "get_console_logs":
             if not self._console_logs:

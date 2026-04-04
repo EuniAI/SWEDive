@@ -24,7 +24,7 @@ class AskWebAgentTool(Tool):
         "Ask the web-browsing agent to solve a task by navigating to a URL and describing what it sees. "
         "Use this to verify that a page or server is working as expected. "
         "Returns a description of the page appearance along with a screenshot image when available. "
-        "IMPORTANT: you may call this tool at most 5 times in total — use these calls wisely (e.g. only after the server is confirmed up, and after each meaningful fix)."
+        "IMPORTANT: you may call this tool at most 10 times in total — use these calls wisely (e.g. only after the server is confirmed up, and after each meaningful fix)."
     )
     parameters = {
         "type": "object",
@@ -45,7 +45,7 @@ class AskWebAgentTool(Tool):
         "required": ["url"],
     }
 
-    def __init__(self, web_agent: WebAgent, max_calls: int = 5) -> None:
+    def __init__(self, web_agent: WebAgent, max_calls: int = 10) -> None:
         self._web_agent = web_agent
         self._max_calls = max_calls
         self._call_count = 0
@@ -54,7 +54,7 @@ class AskWebAgentTool(Tool):
         if self._call_count >= self._max_calls:
             return Content(
                 text=(
-                    f"[ask_web_agent] Call limit reached ({self._max_calls}/{self._max_calls}). "
+                    f"[ask_web_agent] Call limit reached ({self._call_count}/{self._max_calls}). "
                     "No more web agent calls are allowed. Use curl or inspect HTML to verify instead."
                 )
             )

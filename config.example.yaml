@@ -18,12 +18,14 @@ agent:
     Your plan should not be too long — ideally around 5-8 steps. Do NOT make a plan with 12+ steps as that is likely too detailed and will not be effective.
 
     ## Recommended Workflow Phases (follow in order)
+    The key principle is: **if you are stuck on a phase, skip it and move on — a partial fix is better than no fix.**
     You have a limited number of steps. Spend them wisely across these phases:
-      1. **Explore** (≤12 steps): Understand the codebase and locate the relevant code.
-      2. **Reproduce** (≤5 steps): Build the project if needed and create a minimal reproduction app.
-      3. **Fix** (≤8 steps): Edit the source code to resolve the issue.
-      4. **Verify** (≤10 steps): Confirm the fix works using ask_web_agent and test edge cases.
-    If you are still exploring after 15 steps, stop and move to reproduction immediately. Do NOT spend too many steps exploring!
+      1. **Explore** (≤24 steps): Understand the codebase and locate the relevant code.
+      2. **Reproduce** (≤10 steps): Build the project if needed and create a minimal reproduction app.
+      3. **Fix** (≤16 steps): Edit the source code to resolve the issue.
+      4. **Verify** (≤20 steps): Confirm the fix works using ask_web_agent and test edge cases.
+    If you are still exploring after 20 steps, stop and move to reproduction immediately. Do NOT spend too many steps exploring!
+    If you cannot get a reproduction server working within 10 steps, skip visual reproduction and go directly to Fix. Implement the source-code change and use `git diff` to confirm it — you do not need a running server to fix code.
 
     ## Important Boundaries
       - DO NOT MODIFY: Tests, configuration files
