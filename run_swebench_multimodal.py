@@ -129,7 +129,7 @@ def _build_llm(cfg: LLMConfig) -> LLMClient:
 def _build_agent(cfg: AgentConfig, instance: dict, port: int, web_agent: WebAgent) -> Agent:
     """Instantiate the agent with the appropriate tools, LLM, and memory (if enabled)."""
     shell = ShellTool(
-        _docker_image(instance), workdir="/testbed", remove_on_cleanup=False, port=port
+        _docker_image(instance), workdir="/testbed", remove_on_cleanup=True, port=port
     )
     log_dir = Path(cfg.log_dir) / instance["instance_id"] if cfg.log_dir else None
     llm = _build_llm(cfg.LLM)

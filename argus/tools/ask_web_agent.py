@@ -69,7 +69,7 @@ class AskWebAgentTool(Tool):
             "2. If the page is blank or shows errors, get console logs and report the exact error messages.\n"
             "3. If the question requires interaction (clicking buttons, typing values, scrolling), perform those actions and take screenshots to capture the result.\n"
             "4. Use get_text to read specific values if visual inspection is not precise enough.\n"
-            "5. End your response with a one-line verdict: PASS, FAIL, or PARTIAL — and explain why with specific evidence (values seen, errors found, etc.)."
+            "5. End your response with a clear answer and explain why with specific evidence (values seen, errors found, etc.)."
         )
         text, screenshot = self._web_agent.run_with_screenshot(Content(text=task))
         return Content(text=text, images=[screenshot] if screenshot else [])

@@ -50,11 +50,11 @@ class ShellTool(Tool):
         self._port: int = port
 
     def get_patch(self) -> str | None:
-        """Return the git diff of /testbed via docker exec, bypassing the pexpect shell."""
+        """Return the git diff of the working directory via docker exec, bypassing the pexpect shell."""
         if self._container is None:
             return None
         result = self._container.exec_run(
-            ["bash", "-c", "git -C /testbed -c core.fileMode=false diff"]
+            ["bash", "-c", f"git -C {self.workdir} -c core.fileMode=false diff"]
         )
         return result.output.decode("utf-8", errors="replace")
 
