@@ -45,6 +45,34 @@ cp config.example.yaml config.yaml  # then fill in your api_key
 
 ---
 
+## Running the General-Purpose Agent
+
+`run_agent.py` runs Argus on any task you describe. The agent executes inside a Docker container with a randomly assigned (or user-specified) host port forwarded, and optionally accepts images alongside the task description.
+
+```bash
+# Basic usage
+python run_agent.py --task "Fix the off-by-one error in src/parser.js"
+
+# Mount a custom Docker image and working directory
+python run_agent.py --docker myproject:latest --workdir /app --task "Add dark mode support"
+
+# Attach images (local files or URLs)
+python run_agent.py --task "Reproduce the layout issue shown in the screenshot" --images bug.png
+
+# Pin the forwarded port
+python run_agent.py --task "..." --port 3000
+```
+
+Use `configs/examples/general_purpose.yaml` as a starting config:
+
+```bash
+cp configs/examples/general_purpose.yaml config.yaml  # then fill in api_key
+```
+
+JSON trajectory logs are saved under `logs/` by default.
+
+---
+
 ## Running SWE-bench Multimodal
 
 `run_swebench_multimodal.py` evaluates Argus on the [SWE-bench Multimodal](https://huggingface.co/datasets/SWE-bench/SWE-bench_Multimodal) dataset.
@@ -77,7 +105,9 @@ argus/
 ├── agent.py          # Agent loop: maintains history, dispatches tool calls
 ├── web_agent.py      # WebAgent: browser-controlling verification agent
 ├── config.py         # Config dataclasses (AgentConfig, WebAgentConfig, LLMConfig, MemoryConfig)
-├── schema.py         # Provider-agnostic types: Message, ToolCall, ToolResult
+├── data/
+│   ├── message.py    # Provider-agnostic types: SystemMessage, UserMessage, AssistantMessage, ToolMessage, ToolCall, ToolResult
+│   └── content.py    # Content dataclass (text + base64 images)
 ├── llm/
 │   ├── base.py       # LLMClient ABC with exponential-backoff retry
 │   ├── openai.py     # OpenAI function-calling implementation
@@ -86,9 +116,10 @@ argus/
 │   ├── base.py           # Tool ABC
 │   ├── shell.py          # Persistent bash session inside a Docker container
 │   ├── browser.py        # BrowserTool: Playwright-based headless browser control
-│   └── ask_web_agent.py  # AskWebAgentTool: lets the code agent delegate to WebAgent
+│   ├── ask_web_agent.py  # AskWebAgentTool: lets the code agent delegate to WebAgent
+│   └── checklist.py      # ChecklistTool: stateful in-run task planner
 └── utils/
     └── evermind.py   # EverMind long-term memory client
 ```
 
-`Agent.run()` calls `LLMClient.chat()` each step and dispatches any `ToolCall` objects to the matching `Tool.execute()`. The loop ends when the LLM replies without tool calls or `max_steps` is reached. **ShellTool** maintains a persistent bash session via `pexpect` — environment variables and working directory changes persist across calls. Port 8080 is forwarded from the container to localhost.
+`Agent.run()` calls `LLMClient.chat()` each step and dispatches any `ToolCall` objects to the matching `Tool.execute()`. The loop ends when the LLM replies without tool calls or `max_steps` is reached. **ShellTool** maintains a persistent bash session via `pexpect` — environment variables and working directory changes persist across calls. A host port is forwarded from the container and injected into the task prompt so the agent knows where to bind services.
