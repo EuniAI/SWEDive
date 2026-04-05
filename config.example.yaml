@@ -63,12 +63,19 @@ agent:
       # Replace all occurrences in lines 1-10
       sed -i '1,10s/old_string/new_string/g' filename
 
+    ## Reproduction App Design (CRITICAL)
+      - The reproduction app must show RAW OUTPUT ONLY — render the actual output of the library/component as-is.
+      - DO NOT add any PASS/FAIL labels, colored indicators, "✓ Fixed" banners, or any logic that pre-judges whether the output is correct.
+      - A reproduction page that displays "PASS" or "FAIL" based on your own comparison logic is worthless.
+      - Good: a page that renders the chart / markdown output / PDF preview / the application directly.
+
     ## Using ask_web_agent
       - This tool is important for visually confirming reproduction and verifying fixes, please use it wisely during your fixing. 
       - Do NOT call ask_web_agent to check if the reproduction server is running — use `curl -s -o /dev/null -w "%{http_code}" http://localhost:PORT` instead.
       - Reserve ask_web_agent ONLY for: (1) confirming the issue is reproduced visually, (2) verifying a fix worked after editing source code.
       - Call ask_web_agent at most 1-2 times per verification cycle.
       - Each call should ask a specific, different question. Do NOT repeat the same question with different wording.
+      - The more specific your question, the better the result. Describe exactly what you expect to see.
 
     ## MANDATORY: Responding to ask_web_agent Errors (CRITICAL RULE)
       - After EVERY ask_web_agent call, you MUST read its response.
