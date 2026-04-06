@@ -37,12 +37,6 @@ pytest -v               # verbose output
 pytest -k test_name     # run a single test by name
 ```
 
-### Configure
-
-```bash
-cp config.example.yaml config.yaml  # then fill in your api_key
-```
-
 ---
 
 ## Running the General-Purpose Agent
@@ -88,6 +82,12 @@ python run_swebench_multimodal.py --config config.yaml --instance-ids django__dj
 python run_swebench_multimodal.py --config config.yaml --split dev
 ```
 
+Use `configs/examples/swebench_multimodal.yaml` as a starting config:
+
+```bash
+cp configs/examples/swebench_multimodal.yaml config.yaml  # then fill in api_key
+```
+
 JSON trajectory logs are saved under `logs/<instance_id>/` by default.
 
 ---
@@ -104,7 +104,7 @@ Enable with `enable_memory: true` under `agent:` in `config.yaml`.
 argus/
 ├── agent.py          # Agent loop: maintains history, dispatches tool calls
 ├── web_agent.py      # WebAgent: browser-controlling verification agent
-├── config.py         # Config dataclasses (AgentConfig, WebAgentConfig, LLMConfig, MemoryConfig)
+├── config.py         # Config dataclasses: AgentConfig, WebAgentConfig (each with a nested LLMConfig and MemoryConfig)
 ├── data/
 │   ├── message.py    # Provider-agnostic types: SystemMessage, UserMessage, AssistantMessage, ToolMessage, ToolCall, ToolResult
 │   └── content.py    # Content dataclass (text + base64 images)
@@ -115,7 +115,7 @@ argus/
 ├── tools/
 │   ├── base.py           # Tool ABC
 │   ├── shell.py          # Persistent bash session inside a Docker container
-│   ├── browser.py        # BrowserTool: Playwright-based headless browser control
+│   ├── browser.py        # BrowserTool: Playwright-based headless browser; actions: navigate, screenshot (grid overlay), click, dblclick, hover, drag_and_drop, type, press, scroll, reload, get_text, get_console_logs, get_element_bounds
 │   ├── ask_web_agent.py  # AskWebAgentTool: lets the code agent delegate to WebAgent
 │   └── checklist.py      # ChecklistTool: stateful in-run task planner
 └── utils/
