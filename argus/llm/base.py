@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 class LLMClient(ABC):
-    def __init__(self, max_retries: int = 3, retry_delay: float = 1.0):
+    def __init__(self, max_retries: int = 3, retry_delay: float = 3.0):
         self.max_retries = max_retries
         self.retry_delay = retry_delay
 
