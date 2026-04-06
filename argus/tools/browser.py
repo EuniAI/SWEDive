@@ -11,10 +11,9 @@ from argus.tools.base import Tool
 class BrowserTool(Tool):
     """Control a headless Chromium browser via Playwright.
 
-    Supports navigate, screenshot, click, dblclick, hover, drag_and_drop,
-    type, press, scroll, reload, get_text, and get_console_logs actions.
-    For ``hover`` and ``click``, pass ``x``/``y`` pixel coordinates to target
-    canvas elements or precise positions; otherwise pass a CSS ``selector``.
+    All interactions use absolute x/y pixel coordinates.
+    Use ``get_element_bounds`` to find the coordinates of a named element,
+    then pass those to click/hover/type/drag_and_drop.
     The ``screenshot`` action returns a ``Content`` object with the PNG image
     attached; all other actions return text-only ``Content``.
     """
@@ -23,7 +22,7 @@ class BrowserTool(Tool):
     description = (
         "Control a web browser. Supported actions: "
         "navigate, screenshot, click, dblclick, hover, drag_and_drop, type, press, scroll, "
-        "reload, get_text, get_console_logs."
+        "reload, get_text, get_console_logs, get_element_bounds."
     )
     parameters = {
         "type": "object",
@@ -43,44 +42,55 @@ class BrowserTool(Tool):
                     "reload",
                     "get_text",
                     "get_console_logs",
-                    "get_element_bounds",
                 ],
                 "description": (
                     "The browser action to perform. "
-                    "Use get_element_bounds to get the pixel position and size of an element "
-                    "(e.g. a canvas), then use those coordinates with hover or click."
+                    "To locate elements before clicking or typing: take a screenshot with "
+                    "grid=true to overlay a coordinate grid, read the red x/y labels to estimate "
+                    "the pixel position of the target element, then pass those coordinates to "
+                    "click/type/hover."
                 ),
             },
-            "url": {"type": "string", "description": "URL to navigate to (navigate action)."},
-            "selector": {
+            "url": {
                 "type": "string",
+                "description": "URL to navigate to (navigate action).",
+            },
+            "grid": {
+                "type": "boolean",
                 "description": (
-                    "CSS selector for the target element "
-                    "(click, dblclick, hover, drag_and_drop source, type, press actions). "
-                    "For hover and click, x/y coordinates take precedence over selector."
+                    "Overlay a coordinate grid on the screenshot (screenshot action). "
+                    "Use this when you need to identify precise x/y coordinates of elements."
                 ),
+            },
+            "grid_spacing": {
+                "type": "integer",
+                "description": "Grid line spacing in pixels (default: 100). Used with grid=true.",
             },
             "x": {
                 "type": "number",
                 "description": (
-                    "Absolute x coordinate in pixels for hover or click. "
-                    "Use instead of selector for canvas elements or precise positions."
+                    "Absolute x coordinate in pixels. "
+                    "Used by: click, dblclick, hover, type (clicks to focus first), drag_and_drop (source)."
                 ),
             },
             "y": {
                 "type": "number",
                 "description": (
-                    "Absolute y coordinate in pixels for hover or click. "
-                    "Use instead of selector for canvas elements or precise positions."
+                    "Absolute y coordinate in pixels. "
+                    "Used by: click, dblclick, hover, type (clicks to focus first), drag_and_drop (source)."
                 ),
             },
-            "target_selector": {
-                "type": "string",
-                "description": "CSS selector for the drop target element (drag_and_drop action).",
+            "target_x": {
+                "type": "number",
+                "description": "Destination x coordinate in pixels (drag_and_drop action).",
+            },
+            "target_y": {
+                "type": "number",
+                "description": "Destination y coordinate in pixels (drag_and_drop action).",
             },
             "text": {
                 "type": "string",
-                "description": "Text to enter into the element (type action).",
+                "description": "Text to type at the given x/y position (type action).",
             },
             "key": {
                 "type": "string",
@@ -129,53 +139,94 @@ class BrowserTool(Tool):
             return Content(text=f"Navigated to {url}")
 
         if action == "screenshot":
+            grid = kwargs.get("grid", False)
+            if grid:
+                spacing = int(kwargs.get("grid_spacing", 100))
+                await self._page.evaluate(f"""() => {{
+                    let g = document.getElementById('__argus_grid__');
+                    if (g) g.remove();
+                    g = document.createElement('canvas');
+                    g.id = '__argus_grid__';
+                    const vw = window.innerWidth, vh = window.innerHeight;
+                    g.width = vw; g.height = vh;
+                    g.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none;z-index:999998';
+                    document.body.appendChild(g);
+                    const ctx = g.getContext('2d');
+                    ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+                    ctx.fillStyle = 'rgba(255,0,0,0.85)';
+                    ctx.font = 'bold 10px monospace';
+                    ctx.lineWidth = 0.5;
+                    for (let x = 0; x <= vw; x += {spacing}) {{
+                        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, vh); ctx.stroke();
+                        if (x > 0) ctx.fillText(x, x + 2, 10);
+                    }}
+                    for (let y = 0; y <= vh; y += {spacing}) {{
+                        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(vw, y); ctx.stroke();
+                        if (y > 0) ctx.fillText(y, 2, y - 2);
+                    }}
+                }}""")
             png_bytes = await self._page.screenshot(full_page=False)
+            if grid:
+                await self._page.evaluate(
+                    "() => { const g = document.getElementById('__argus_grid__'); if (g) g.remove(); }"
+                )
             b64 = base64.b64encode(png_bytes).decode()
-            return Content(text="Screenshot captured.", images=[b64])
+            vp = self._page.viewport_size or {"width": "?", "height": "?"}
+            return Content(
+                text=f"Screenshot captured. Viewport: {vp['width']}x{vp['height']}px. "
+                f"Use these pixel dimensions to estimate x/y coordinates from the image.",
+                images=[b64],
+            )
 
         if action == "click":
             x, y = kwargs.get("x"), kwargs.get("y")
-            if x is not None and y is not None:
-                await self._page.mouse.click(x, y)
-                return Content(text=f"Clicked at ({x}, {y})")
-            selector = kwargs.get("selector", "")
-            await self._page.click(selector)
-            return Content(text=f"Clicked '{selector}'")
+            if x is None or y is None:
+                return Content(text="[error: click requires 'x' and 'y']")
+            await self._page.mouse.click(x, y)
+            return Content(text=f"Clicked at ({x}, {y})")
 
         if action == "dblclick":
-            selector = kwargs.get("selector", "")
-            await self._page.dblclick(selector)
-            return Content(text=f"Double-clicked '{selector}'")
+            x, y = kwargs.get("x"), kwargs.get("y")
+            if x is None or y is None:
+                return Content(text="[error: dblclick requires 'x' and 'y']")
+            await self._page.mouse.dblclick(x, y)
+            return Content(text=f"Double-clicked at ({x}, {y})")
 
         if action == "hover":
             x, y = kwargs.get("x"), kwargs.get("y")
-            if x is not None and y is not None:
-                await self._page.mouse.move(x, y)
-                return Content(text=f"Hovered at ({x}, {y})")
-            selector = kwargs.get("selector", "")
-            await self._page.hover(selector)
-            return Content(text=f"Hovered over '{selector}'")
+            if x is None or y is None:
+                return Content(text="[error: hover requires 'x' and 'y']")
+            await self._page.mouse.move(x, y)
+            return Content(text=f"Hovered at ({x}, {y})")
 
         if action == "drag_and_drop":
-            selector = kwargs.get("selector", "")
-            target_selector = kwargs.get("target_selector", "")
-            await self._page.drag_and_drop(selector, target_selector)
-            return Content(text=f"Dragged '{selector}' to '{target_selector}'")
+            x, y = kwargs.get("x"), kwargs.get("y")
+            target_x, target_y = kwargs.get("target_x"), kwargs.get("target_y")
+            if x is None or y is None or target_x is None or target_y is None:
+                return Content(
+                    text="[error: drag_and_drop requires 'x', 'y', 'target_x', 'target_y']"
+                )
+            await self._page.mouse.move(x, y)
+            await self._page.mouse.down()
+            await self._page.mouse.move(target_x, target_y)
+            await self._page.mouse.up()
+            return Content(text=f"Dragged from ({x}, {y}) to ({target_x}, {target_y})")
 
         if action == "type":
-            selector = kwargs.get("selector", "")
+            x, y = kwargs.get("x"), kwargs.get("y")
             text = kwargs.get("text", "")
-            await self._page.fill(selector, text)
-            return Content(text=f"Typed into '{selector}'")
+            if x is None or y is None:
+                return Content(text="[error: type requires 'x' and 'y' to focus the element]")
+            await self._page.mouse.click(x, y)
+            await self._page.keyboard.type(text)
+            return Content(text=f"Typed {text!r} at ({x}, {y})")
 
         if action == "press":
-            selector = kwargs.get("selector", "")
             key = kwargs.get("key", "")
-            if selector:
-                await self._page.press(selector, key)
-            else:
-                await self._page.keyboard.press(key)
-            return Content(text=f"Pressed '{key}'" + (f" on '{selector}'" if selector else ""))
+            if not key:
+                return Content(text="[error: press requires 'key']")
+            await self._page.keyboard.press(key)
+            return Content(text=f"Pressed '{key}'")
 
         if action == "scroll":
             delta_x = kwargs.get("delta_x", 0)
@@ -189,23 +240,6 @@ class BrowserTool(Tool):
 
         if action == "get_text":
             return Content(text=await self._page.inner_text("body"))
-
-        if action == "get_element_bounds":
-            selector = kwargs.get("selector", "")
-            el = await self._page.query_selector(selector)
-            if el is None:
-                return Content(text=f"[error: element not found for selector '{selector}']")
-            box = await el.bounding_box()
-            if box is None:
-                return Content(text=f"[error: element '{selector}' has no bounding box (hidden?)]")
-            return Content(
-                text=(
-                    f"Element '{selector}' bounds: "
-                    f"x={box['x']:.0f}, y={box['y']:.0f}, "
-                    f"width={box['width']:.0f}, height={box['height']:.0f}. "
-                    f"Center: ({box['x'] + box['width'] / 2:.0f}, {box['y'] + box['height'] / 2:.0f})"
-                )
-            )
 
         if action == "get_console_logs":
             if not self._console_logs:

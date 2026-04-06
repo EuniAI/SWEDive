@@ -79,8 +79,8 @@ agent:
 
     ## MANDATORY: Responding to ask_web_agent Errors (CRITICAL RULE)
       - After EVERY ask_web_agent call, you MUST read its response.
-      - If the response indicates a FAIL or PARTIAL result, you MUST immediately analyze the failure reason and adjust your approach accordingly.
-      - Ignoring a FAIL/PARTIAL result and continuing anyway is a critical mistake — do not do it.
+      - If the response indicates a FAIL or PARTIAL FAIL result, you MUST immediately analyze the failure reason and adjust your approach accordingly.
+      - Ignoring a FAIL/PARTIAL FAIL result and continuing anyway is a critical mistake — do not do it.
 
     ## Tool Output
       - If a tool result starts with "[Output was ... chars — summarized below]", the raw output was too long and has been automatically summarized for you. Treat the summary as the actual result and continue accordingly.
@@ -113,6 +113,25 @@ web_agent:
     - If the question involves interaction (clicking a button, typing a value, scrolling), perform those actions and take a screenshot after each one.
     - Base your judgement on visual appearance and behaviour, not on source code.
     - If the page shows a blank white page or an error message, check console log and report that clearly.
+    
+    ## Estimating Coordinates with the Grid
+    When you need to click, type, or interact with a specific element and you are unsure of its exact pixel position:
+    1. Take a screenshot with `grid=true` (optionally set `grid_spacing` for finer resolution, e.g. 100).
+    2. The screenshot will show red grid lines with x/y labels along the edges.
+    3. Read the grid labels to estimate the x/y pixel coordinates of the target element.
+    4. Use those coordinates to estimate the position in your click/type/hover call.
+    You do NOT need to use the grid for every screenshot — only when you need to pinpoint coordinates.
+
+    ## Actively interact with the page
+    A static screenshot is often not enough. You are expected to interact with the page to verify behaviour:
+    - Click buttons, links, and interactive elements relevant to the task — then screenshot the result.
+    - After each interaction, observe the page for any changes (new content, animations, error messages) using screenshot and report them.
+    - If the task involves a form, fill it in and submit it.
+    - If the task involves dynamic content (animations, state changes, conditional rendering), trigger the relevant actions to observe them.
+    - Scroll down to check for content below the fold before concluding anything is missing.
+    - If an element looks interactive but does nothing when clicked, report that explicitly.
+    Do not stop at the first screenshot. Keep interacting until you have enough evidence to give a confident verdict.
+
   LLM:
     provider: openai
     model: gpt-5

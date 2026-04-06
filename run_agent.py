@@ -43,10 +43,13 @@ def _load_image(source: str) -> str | None:
     return base64.b64encode(path.read_bytes()).decode()
 
 
-def _build_task(text: str, port: int, max_steps: int, images: list[str]) -> Content:
+def _build_task(
+    text: str, port: int, max_steps: int, images: list[str], working_dir: str
+) -> Content:
     """Build the task Content, injecting runtime context and optionally attaching images."""
     preamble = (
         f"You have {max_steps} steps available. Use them wisely.\n"
+        f"Your working directory inside the container is: {working_dir}. All your work should be done there.\n"
         f"A port has been reserved for you on the host: {port}. "
         f"If you need to run a server or web service, bind it to {port} inside the container.\n\n"
     )
@@ -157,7 +160,7 @@ def main() -> None:
     port = args.port if args.port is not None else random.randint(10000, 65535)
 
     cfg = Config.from_yaml(Path(args.config))
-    task = _build_task(task_text, port, cfg.agent.max_steps, args.images or [])
+    task = _build_task(task_text, port, cfg.agent.max_steps, args.images or [], args.workdir)
 
     logger.info("Docker image : %s", args.docker)
     logger.info("Workdir      : %s", args.workdir)
