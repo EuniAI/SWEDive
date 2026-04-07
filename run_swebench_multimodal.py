@@ -195,7 +195,7 @@ def _run_instance(
         with file_lock:
             predictions_file.write(record + "\n")
             predictions_file.flush()
-        logger.info("Patch written to predictions for %s", instance_id)
+        logger.info(f"Patch written to {predictions_file} for %s", instance_id)
 
 
 def main() -> None:
