@@ -195,7 +195,7 @@ def _run_instance(
         with file_lock:
             predictions_file.write(record + "\n")
             predictions_file.flush()
-        logger.info(f"Patch written to {predictions_file} for %s", instance_id)
+        logger.info("Patch written to predictions for %s", instance_id)
 
 
 def main() -> None:
@@ -240,6 +240,7 @@ def main() -> None:
         used_ports.add(port)
         instance_ports.append(port)
 
+    logger.info("Predictions will be written to %s", predictions_path)
     with predictions_path.open("a", encoding="utf-8") as predictions_file:
         with ThreadPoolExecutor(max_workers=args.workers) as executor:
             futures = {
