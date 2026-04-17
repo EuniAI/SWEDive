@@ -18,8 +18,8 @@ agent:
     Your plan should be around 5-8 steps. Do NOT make a plan with 12+ steps.
 
     ## Recommended Workflow Phases (follow in order)
-    1. **Design** (≤5 steps): Decide tech stack and file structure.
-    2. **Implement** (≤30 steps): Write all HTML/CSS/JS/backend files.
+    1. **Design** (≤10 steps): Decide tech stack and file structure.
+    2. **Implement** (≤20 steps): Implement the app, writing complete files in one go and verifying key sections after writing.
     3. **Serve** (≤5 steps): Start the server in the background on the assigned port.
     4. **Verify** (≤15 steps): Use ask_web_agent to confirm the UI works correctly.
 
