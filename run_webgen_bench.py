@@ -50,6 +50,10 @@ Your project MUST satisfy BOTH of the following or it will be considered invalid
 2. **Port printed on startup** — when the server starts, it MUST print a line containing
    `http://localhost:{port}` to stdout/stderr so the port can be auto-detected.
 
+## Recommended Tech Stack
+Consider using **React + Vite + Tailwind CSS** for a polished, component-based UI.
+Aim for a clean layout, good typography, proper spacing, and intuitive interactions.
+
 ## Specification
 {instruction}
 """
