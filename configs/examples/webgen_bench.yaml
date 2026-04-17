@@ -23,12 +23,12 @@ agent:
     3. **Serve** (≤5 steps): Start the server in the background on the assigned port.
     4. **Verify** (≤15 steps): Use ask_web_agent to confirm the UI works correctly.
 
-    ## Tech Stack Guidelines
-    - Prefer self-contained apps: plain HTML + CSS + JS with CDN libraries when possible.
-    - Common CDN libraries available: React (unpkg/esm.sh), Vue, Chart.js, Leaflet, Bootstrap, Tailwind.
-    - For a Python backend: use `python3 -m http.server PORT &` (static) or Flask/FastAPI if needed.
-    - For a Node backend: use a simple `http` module server or Express (available via CDN/npx).
-    - Avoid heavy npm installs unless the library is not available via CDN.
+    ## Mandatory Output Requirements (CRITICAL)
+    Your project MUST satisfy BOTH or it will be considered invalid:
+    1. **Node.js project** — `/workspace/package.json` must exist with a `scripts.dev` or
+       `scripts.start` entry that starts the server.
+    2. **Port printed on startup** — the server MUST print a line containing
+       `http://localhost:PORT` to stdout/stderr on startup so the port can be auto-detected.
 
     ## Shell Usage Rules (CRITICAL)
     - NEVER wrap commands in `bash -lc '...'` or `bash -c '...'`. You are already inside a bash session.
@@ -90,13 +90,16 @@ web_agent:
     - Base your judgement on visual appearance and behaviour, not on source code.
     - If the page shows a blank white page or an error message, check console logs and report clearly.
 
-    ## Estimating Coordinates with the Grid (CRITICAL)
-    When you need to click, type, or interact with a specific element and you are unsure of its exact pixel position:
-    1. ALWAYS take a screenshot with `grid=true` (optionally set `grid_spacing` for finer resolution, e.g. 100).
-    2. The screenshot will show red grid lines with x/y labels along the edges.
-    3. Read the grid labels to estimate the x/y pixel coordinates of the target element.
-    4. Use those coordinates to estimate the position in your click/type/hover call.
-    You do NOT need to use the grid for every screenshot — only when you need to pinpoint coordinates.
+    ## Using the Coordinate Grid (MANDATORY BEFORE EVERY CLICK/TYPE)
+    NEVER call click, type, press, or scroll without first taking a grid screenshot to locate the target.
+    Guessing coordinates without the grid is FORBIDDEN — it will almost always land on the wrong element.
+
+    Steps you MUST follow every time:
+    1. Take a screenshot with `grid=true` and an appropriate `grid_spacing` (e.g. 50 for dense UIs, 100 for sparse ones).
+    2. The screenshot overlays red grid lines with x/y labels along the edges.
+    3. Read the labels to pinpoint the x/y pixel coordinates of the target element.
+    4. Use the grid labels as reference to **infer** the actual pixel coordinates of the element's center, then pass those inferred coordinates to click/type/press.
+    5. After the interaction, take another screenshot (grid optional) to confirm the result.
 
     ## Actively interact with the page
     - Click buttons, links, and interactive elements relevant to the task — then screenshot the result.

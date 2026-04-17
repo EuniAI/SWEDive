@@ -4,11 +4,10 @@
 from __future__ import annotations
 
 import argparse
-import datetime
-import json
+import io
 import logging
 import random
-import threading
+import tarfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -42,27 +41,42 @@ Your working directory is /workspace — put all generated files there.
 
 You have {max_steps} steps available. Use them wisely.
 
+## Mandatory Output Requirements
+Your project MUST satisfy BOTH of the following or it will be considered invalid:
+
+1. **Node.js project** — `/workspace/package.json` must exist and contain a `scripts.dev`
+   or `scripts.start` entry that starts the server.
+
+2. **Port printed on startup** — when the server starts, it MUST print a line containing
+   `http://localhost:{port}` to stdout/stderr so the port can be auto-detected.
+
 ## Specification
 {instruction}
 """
 
 
-def _get_source_files(shell: ShellTool) -> str:
-    """Return a git-style diff of all files created under /workspace."""
+def _save_workspace(shell: ShellTool, result_dir: Path) -> None:
+    """Copy all files from /workspace in the container to result_dir."""
     if shell._container is None:
-        return ""
-    # git init + add everything + show staged diff to capture all new files
-    result = shell._container.exec_run(
-        [
-            "bash",
-            "-c",
-            (
-                "cd /workspace && git init -q && git add -A && "
-                "git -c core.fileMode=false diff --staged"
-            ),
-        ]
-    )
-    return result.output.decode("utf-8", errors="replace")
+        return
+
+    result_dir.mkdir(parents=True, exist_ok=True)
+    bits, _ = shell._container.get_archive("/workspace")
+
+    buf = io.BytesIO()
+    for chunk in bits:
+        buf.write(chunk)
+    buf.seek(0)
+
+    with tarfile.open(fileobj=buf) as tar:
+        for member in tar.getmembers():
+            parts = Path(member.name).parts
+            if not parts or parts[0] != "workspace":
+                continue
+            if len(parts) == 1:
+                continue  # skip the root "workspace" entry itself
+            member.name = str(Path(*parts[1:]))
+            tar.extract(member, path=result_dir)  # noqa: S202
 
 
 def _build_llm(cfg: LLMConfig) -> LLMClient:
@@ -124,8 +138,6 @@ def _run_instance(
     instance: dict,
     port: int,
     docker_image: str,
-    predictions_file,
-    file_lock: threading.Lock,
 ) -> None:
     instance_id = instance["id"]
     logger.info("=== %s starting (port %d) ===", instance_id, port)
@@ -138,21 +150,10 @@ def _run_instance(
 
     logger.info("=== %s finished, saving results ===", instance_id)
     shell = next((t for t in agent.tool_list if isinstance(t, ShellTool)), None)
-    source_patch = _get_source_files(shell) if shell is not None else ""
-
-    record = json.dumps(
-        {
-            "instance_id": instance_id,
-            "model_name_or_path": "Argus",
-            "source_patch": source_patch,
-            "instruction": instance["instruction"],
-            "ui_instruct": instance["ui_instruct"],
-        }
-    )
-    with file_lock:
-        predictions_file.write(record + "\n")
-        predictions_file.flush()
-    logger.info("Prediction written for %s", instance_id)
+    result_dir = Path("result") / instance_id
+    if shell is not None:
+        _save_workspace(shell, result_dir)
+        logger.info("Workspace saved to %s", result_dir)
 
 
 def main() -> None:
@@ -187,11 +188,6 @@ def main() -> None:
 
     logger.info("Running %d instances with %d worker(s)", len(dataset), args.workers)
 
-    predictions_path = Path(
-        f"webgen_predictions_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.jsonl"
-    )
-    file_lock = threading.Lock()
-
     used_ports: set[int] = set()
     instance_ports: list[int] = []
     for _ in dataset:
@@ -201,27 +197,23 @@ def main() -> None:
         used_ports.add(port)
         instance_ports.append(port)
 
-    logger.info("Predictions will be written to %s", predictions_path)
-    with predictions_path.open("a", encoding="utf-8") as predictions_file:
-        with ThreadPoolExecutor(max_workers=args.workers) as executor:
-            futures = {
-                executor.submit(
-                    _run_instance,
-                    cfg,
-                    instance,
-                    port,
-                    args.docker_image,
-                    predictions_file,
-                    file_lock,
-                ): instance["id"]
-                for instance, port in zip(dataset, instance_ports)
-            }
-            for future in as_completed(futures):
-                instance_id = futures[future]
-                try:
-                    future.result()
-                except Exception:
-                    logger.exception("Instance %s failed", instance_id)
+    with ThreadPoolExecutor(max_workers=args.workers) as executor:
+        futures = {
+            executor.submit(
+                _run_instance,
+                cfg,
+                instance,
+                port,
+                args.docker_image,
+            ): instance["id"]
+            for instance, port in zip(dataset, instance_ports)
+        }
+        for future in as_completed(futures):
+            instance_id = futures[future]
+            try:
+                future.result()
+            except Exception:
+                logger.exception("Instance %s failed", instance_id)
 
 
 if __name__ == "__main__":
