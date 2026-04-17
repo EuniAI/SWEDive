@@ -32,7 +32,7 @@ agent:
 
     ## Shell Usage Rules (CRITICAL)
     - NEVER wrap commands in `bash -lc '...'` or `bash -c '...'`. You are already inside a bash session.
-    - Do NOT run blocking commands that take more than 90 seconds. Start servers in the background (append `&`).
+    - Do NOT run blocking commands that take more than 300 seconds. Start servers in the background (append `&`).
     - If a command timed out, try a different approach. Do NOT repeat the same command.
     - All files must be written to /workspace.
 
