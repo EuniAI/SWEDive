@@ -22,7 +22,7 @@ class BrowserTool(Tool):
     description = (
         "Control a web browser. Supported actions: "
         "navigate, screenshot, click, dblclick, hover, drag_and_drop, type, press, scroll, "
-        "reload, get_text, get_console_logs, get_element_bounds."
+        "reload, get_text, get_console_logs."
     )
     parameters = {
         "type": "object",
@@ -53,59 +53,61 @@ class BrowserTool(Tool):
             },
             "url": {
                 "type": "string",
-                "description": "URL to navigate to (navigate action).",
+                "description": "Required for navigate. URL to navigate to. Do NOT include for any other action.",
             },
             "grid": {
                 "type": "boolean",
                 "description": (
-                    "Overlay a coordinate grid on the screenshot (screenshot action). "
-                    "Use this when you need to identify precise x/y coordinates of elements."
+                    "Only for screenshot. Overlay a coordinate grid to identify x/y coordinates. "
+                    "Do NOT include for any other action."
                 ),
             },
             "grid_spacing": {
                 "type": "integer",
-                "description": "Grid line spacing in pixels (default: 100). Used with grid=true.",
+                "description": "Only for screenshot with grid=true. Grid spacing in pixels (default 100). Do NOT include for any other action.",
             },
             "x": {
                 "type": "number",
                 "description": (
                     "Absolute x coordinate in pixels. "
-                    "Used by: click, dblclick, hover, type (clicks to focus first), drag_and_drop (source)."
+                    "Required for: click, dblclick, hover, type, drag_and_drop. "
+                    "Do NOT include for navigate, screenshot, press, scroll, reload, get_text, get_console_logs."
                 ),
             },
             "y": {
                 "type": "number",
                 "description": (
                     "Absolute y coordinate in pixels. "
-                    "Used by: click, dblclick, hover, type (clicks to focus first), drag_and_drop (source)."
+                    "Required for: click, dblclick, hover, type, drag_and_drop. "
+                    "Do NOT include for navigate, screenshot, press, scroll, reload, get_text, get_console_logs."
                 ),
             },
             "target_x": {
                 "type": "number",
-                "description": "Destination x coordinate in pixels (drag_and_drop action).",
+                "description": "Only for drag_and_drop. Destination x coordinate in pixels. Do NOT include for any other action.",
             },
             "target_y": {
                 "type": "number",
-                "description": "Destination y coordinate in pixels (drag_and_drop action).",
+                "description": "Only for drag_and_drop. Destination y coordinate in pixels. Do NOT include for any other action.",
             },
             "text": {
                 "type": "string",
-                "description": "Text to type at the given x/y position (type action).",
+                "description": "Only for type. Text to type at the given x/y position. Do NOT include for any other action.",
             },
             "key": {
                 "type": "string",
                 "description": (
-                    "Key or key combination to press, e.g. 'Enter', 'ArrowDown', 'Control+a' "
-                    "(press action). Uses Playwright key names."
+                    "Only for press. Key or key combination, e.g. 'Enter', 'ArrowDown', 'Control+a'. "
+                    "Do NOT include for any other action."
                 ),
             },
             "delta_x": {
                 "type": "number",
-                "description": "Horizontal scroll delta in pixels (scroll action).",
+                "description": "Only for scroll. Horizontal scroll delta in pixels. Do NOT include for any other action.",
             },
             "delta_y": {
                 "type": "number",
-                "description": "Vertical scroll delta in pixels (scroll action).",
+                "description": "Only for scroll. Vertical scroll delta in pixels. Do NOT include for any other action.",
             },
         },
         "required": ["action"],

@@ -50,8 +50,39 @@ Your project MUST satisfy BOTH of the following or it will be considered invalid
 2. **Port printed on startup** — when the server starts, it MUST print a line containing
    `http://localhost:{port}` to stdout/stderr so the port can be auto-detected.
 
-## Recommended Tech Stack
-Consider using **React + Vite + Tailwind CSS** for a polished, component-based UI.
+## Tech Stack (MANDATORY)
+You MUST use **React + Vite**.
+Bootstrap the project by running these commands **one at a time** (do NOT chain them):
+
+1. `no | npx --yes create-vite@latest . --template react`
+2. `npm install`
+
+Then install additional packages as needed for the spec:
+- **UI components**: Ant Design for forms, modals, tables, etc.
+- **Routing**: React Router if multiple pages are needed
+- **Icons**: lucide-react or react-icons
+
+The Vite dev server must listen on port {port}. Set this in `vite.config.js`:
+```js
+import {{ defineConfig }} from 'vite'
+import react from '@vitejs/plugin-react'
+
+// https://vite.dev/config/
+export default defineConfig({{
+  plugins: [react()],
+  server: {{
+    host: '0.0.0.0',
+    port: {port}
+  }}
+}})
+```
+To start the server, use `setsid` to detach it from the terminal — otherwise background processes
+may interfere with the shell session and cause hangs:
+```
+setsid npm run dev > /tmp/vite.log 2>&1 &
+```
+Then confirm it started successfully by checking the log file.
+
 Aim for a clean layout, good typography, proper spacing, and intuitive interactions.
 
 ## Specification
