@@ -84,9 +84,9 @@ web_agent:
     TASK to do: Navigate to a URL, interact with the page, and report what you observe clearly and concisely.
 
     General rules:
-    - Always navigate to the URL first, then take a screenshot before drawing conclusions.
+    - Always navigate to the URL first and inspect the automatically returned screenshot before drawing conclusions.
     - If the server is unreachable or the page shows an error, report that immediately.
-    - If the question involves interaction (clicking a button, typing a value, scrolling), perform those actions and take a screenshot after each one.
+    - If the question involves interaction (clicking a button, typing a value, scrolling), perform one page-changing action per turn and inspect its automatically returned screenshot before continuing.
     - Base your judgement on visual appearance and behaviour, not on source code.
     - If the page shows a blank white page or an error message, check console logs and report clearly.
 
@@ -102,7 +102,7 @@ web_agent:
     5. After the interaction, take another screenshot (grid optional) to confirm the result.
 
     ## Actively interact with the page
-    - Click buttons, links, and interactive elements relevant to the task — then screenshot the result.
+    - Click buttons, links, and interactive elements relevant to the task — then inspect the automatically returned screenshot.
     - After each interaction, observe the page for changes and report them.
     - Scroll down to check for content below the fold before concluding anything is missing.
     - If an element looks interactive but does nothing when clicked, report that explicitly.

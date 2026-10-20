@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 from typing import Any
 
 from argus.data.content import Content
@@ -11,18 +12,33 @@ from argus.tools.base import Tool
 class BrowserTool(Tool):
     """Control a headless Chromium browser via Playwright.
 
-    All interactions use absolute x/y pixel coordinates.
-    Use ``get_element_bounds`` to find the coordinates of a named element,
-    then pass those to click/hover/type/drag_and_drop.
-    The ``screenshot`` action returns a ``Content`` object with the PNG image
-    attached; all other actions return text-only ``Content``.
+    Coordinates are viewport-relative CSS pixels. Page-changing actions return
+    a screenshot after a bounded visual stability check. Stability is a visual
+    heuristic, not proof that application work has completed.
     """
+
+    STATE_CHANGING_ACTIONS = frozenset(
+        {
+            "navigate",
+            "click",
+            "dblclick",
+            "hover",
+            "drag_and_drop",
+            "type",
+            "press",
+            "scroll",
+            "reload",
+        }
+    )
 
     name = "browser"
     description = (
         "Control a web browser. Supported actions: "
         "navigate, screenshot, click, dblclick, hover, drag_and_drop, type, press, scroll, "
-        "reload, get_text, get_console_logs."
+        "reload, get_text, get_console_logs. Page-changing actions automatically return a screenshot "
+        "with observation_id, URL, viewport and wait status. Inspect it before the next action; "
+        "issue at most one page-changing action per turn. Pass its observation_id with the next "
+        "interaction to reject coordinates based on an older observation."
     )
     parameters = {
         "type": "object",
@@ -50,6 +66,11 @@ class BrowserTool(Tool):
                     "the pixel position of the target element, then pass those coordinates to "
                     "click/type/hover."
                 ),
+            },
+            "observation_id": {
+                "type": "string",
+                "description": "Optional latest observation ID used to choose this action. "
+                "Stale IDs are rejected before execution.",
             },
             "url": {
                 "type": "string",
@@ -113,9 +134,17 @@ class BrowserTool(Tool):
         "required": ["action"],
     }
 
-    def __init__(self, headless: bool = True) -> None:
+    def __init__(
+        self, headless: bool = True, settle_timeout: float = 2.0, stable_for: float = 0.3
+    ) -> None:
         from playwright.async_api import async_playwright
 
+        if not 0 < stable_for <= settle_timeout:
+            raise ValueError("Require 0 < stable_for <= settle_timeout")
+        self.settle_timeout = settle_timeout
+        self.stable_for = stable_for
+        self._observation_count = 0
+        self._observation_id: str | None = None
         self._loop = asyncio.new_event_loop()
         self._console_logs: list[str] = []
 
@@ -134,7 +163,78 @@ class BrowserTool(Tool):
     def execute(self, action: str, **kwargs: Any) -> Content:  # type: ignore[override]
         return self._loop.run_until_complete(self._execute_async(action, **kwargs))
 
+    def _label_observation(self, output: Content, wait_status: str) -> Content:
+        self._observation_count += 1
+        self._observation_id = f"obs_{self._observation_count}"
+        metadata = {
+            "observation_id": self._observation_id,
+            "url": self._page.url,
+            "viewport": self._page.viewport_size,
+            "wait_status": wait_status,
+        }
+        return Content(
+            text=f"{output.text}\nObservation: {json.dumps(metadata)}", images=output.images
+        )
+
+    async def _observe(self, action_text: str) -> Content:
+        """Wait for unchanged pixels, retaining the latest frame on timeout."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.settle_timeout
+        previous: bytes | None = None
+        unchanged_since = loop.time()
+        status = "timeout"
+        while loop.time() < deadline:
+            remaining = deadline - loop.time()
+            try:
+                frame = await asyncio.wait_for(
+                    self._page.screenshot(full_page=False, timeout=max(1, remaining * 1000)),
+                    timeout=remaining,
+                )
+            except Exception:
+                # Navigation may destroy the execution context while observing.
+                # Retry within the same budget and keep any frame already captured.
+                await asyncio.sleep(min(0.1, max(0, deadline - loop.time())))
+                continue
+            now = loop.time()
+            if frame != previous:
+                unchanged_since = now
+            elif now - unchanged_since >= self.stable_for:
+                previous = frame
+                status = "stable"
+                break
+            previous = frame
+            await asyncio.sleep(min(0.1, max(0, deadline - loop.time())))
+        if previous is None:
+            return Content(
+                text=f"{action_text}\nObservation unavailable: screenshot capture failed within "
+                "the wait budget. The action may have taken effect; observe before retrying."
+            )
+        return self._label_observation(
+            Content(text=action_text, images=[base64.b64encode(previous).decode()]), status
+        )
+
     async def _execute_async(self, action: str, **kwargs: Any) -> Content:
+        observation_id = kwargs.pop("observation_id", None)
+        if observation_id is not None and observation_id != self._observation_id:
+            return Content(
+                text="[error: stale observation_id; take a fresh screenshot before acting]"
+            )
+        try:
+            output = await self._perform_action(action, **kwargs)
+        except Exception as exc:
+            if action not in self.STATE_CHANGING_ACTIONS:
+                raise
+            output = Content(text=f"[action error: {exc}; action may have partially completed]")
+            self._observation_id = None
+            return await self._observe(output.text)
+        if action in self.STATE_CHANGING_ACTIONS and not output.text.startswith("[error:"):
+            self._observation_id = None
+            return await self._observe(output.text)
+        if action == "screenshot" and output.images:
+            return self._label_observation(output, "not_checked")
+        return output
+
+    async def _perform_action(self, action: str, **kwargs: Any) -> Content:
         if action == "navigate":
             url = kwargs.get("url", "")
             await self._page.goto(url, wait_until="domcontentloaded")
@@ -267,4 +367,5 @@ class BrowserTool(Tool):
                 self._loop.close()
 
     def __del__(self) -> None:
-        self.cleanup()
+        if hasattr(self, "_loop"):
+            self.cleanup()

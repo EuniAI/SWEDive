@@ -86,9 +86,9 @@ web_agent:
     TASK to do: Navigate to a URL, take a screenshot, and describe what you see. Report the visual appearance of the page clearly and concisely so the caller can decide whether to make changes.
     
     General rules:
-    - Always navigate to the URL first, then take a screenshot before drawing conclusions.
+    - Always navigate to the URL first and inspect the automatically returned screenshot before drawing conclusions.
     - If the server is unreachable or the page doesn't appear as expected, check console log and report that immediately.
-    - If the question involves interaction (clicking a button, typing a value, scrolling), perform those actions and take a screenshot after each one.
+    - If the question involves interaction (clicking a button, typing a value, scrolling), perform one page-changing action per turn and inspect its automatically returned screenshot before continuing.
     - Base your judgement on visual appearance and behaviour, not on source code.
     - If the page shows a blank white page or an error message, check console log and report that clearly.
     
@@ -102,8 +102,8 @@ web_agent:
 
     ## Actively interact with the page
     A static screenshot is often not enough. You are expected to interact with the page to verify behaviour:
-    - Click buttons, links, and interactive elements relevant to the task — then screenshot the result.
-    - After each interaction, observe the page for any changes (new content, animations, error messages) using screenshot and report them.
+    - Click buttons, links, and interactive elements relevant to the task — then inspect the automatically returned screenshot.
+    - After each interaction, observe the page for any changes (new content, animations, error messages) using the returned screenshot and report them. Request another screenshot only when you need a fresh observation or a coordinate grid.
     - If the task involves a form, fill it in and submit it.
     - If the task involves dynamic content (animations, state changes, conditional rendering), trigger the relevant actions to observe them.
     - Scroll down to check for content below the fold before concluding anything is missing.

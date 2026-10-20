@@ -129,3 +129,35 @@ def test_last_screenshot_reset_at_start_of_run():
     # No tool called so no new screenshot set; confirm it was reset at start
     # (it stays None since no tool call with image happened)
     assert agent._last_screenshot is None
+
+
+def test_only_one_page_action_per_turn_and_all_calls_get_results():
+    calls = [
+        ToolCall(id="click1", name="browser", arguments={"action": "click", "x": 1, "y": 2}),
+        ToolCall(id="click2", name="browser", arguments={"action": "click", "x": 3, "y": 4}),
+        ToolCall(id="text", name="browser", arguments={"action": "get_text"}),
+    ]
+    agent = make_web_agent(
+        [AssistantMessage(tool_calls=calls), AssistantMessage(content="done")],
+        Content(text="observed", images=["frame"]),
+    )
+    agent.run(Content(text="task"))
+    assert agent.browser.execute.call_count == 2
+    results = [m.tool_result for m in agent._messages if isinstance(m, ToolMessage)]
+    assert [result.tool_call_id for result in results] == ["click1", "click2", "text"]
+    assert "skipped" in results[1].content.text
+    assert agent._last_screenshot == "frame"
+
+
+def test_page_action_budget_resets_next_turn():
+    click = ToolCall(id="one", name="browser", arguments={"action": "click", "x": 1, "y": 2})
+    agent = make_web_agent(
+        [
+            AssistantMessage(tool_calls=[click]),
+            AssistantMessage(tool_calls=[click]),
+            AssistantMessage(content="done"),
+        ],
+        Content(text="observed", images=["frame"]),
+    )
+    agent.run(Content(text="task"))
+    assert agent.browser.execute.call_count == 2

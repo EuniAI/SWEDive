@@ -88,8 +88,16 @@ class WebAgent:
         self._messages = []
         self._log_file = self._init_log_file()
 
-        if self.system_prompt:
-            self._messages.append(SystemMessage(content=self.system_prompt))
+        interaction_rules = (
+            "Browser actions return an observed screenshot automatically. "
+            "Inspect that observation before choosing the next action. Issue at most one "
+            "action per turn. Use the latest observation_id when interacting. "
+            "A stable image does not prove task success; a wait timeout means the page may "
+            "still be changing. Take another screenshot when evidence is insufficient."
+        )
+        self._messages.append(
+            SystemMessage(content=f"{self.system_prompt}\n\n{interaction_rules}".strip())
+        )
 
         self._messages.append(UserMessage(content=task))
 
@@ -102,12 +110,24 @@ class WebAgent:
                 self._save_trajectory(self._log_file)
                 return response.content or ""
 
+            changed_page = False
             for tc in response.tool_calls:
                 tool = self.tools.get(tc.name)
-                if tool is None:
+                changes_page = (
+                    tc.name == self.browser.name
+                    and tc.arguments.get("action") in BrowserTool.STATE_CHANGING_ACTIONS
+                )
+                if changes_page and changed_page:
+                    output = Content(
+                        text="[skipped: only one page-changing action is allowed per turn; "
+                        "inspect the returned observation and choose your next action]"
+                    )
+                elif tool is None:
                     output = Content(text=f"[error: unknown tool '{tc.name}']")
                 else:
                     logger.info("[WebAgent] Calling tool %s(%s)", tc.name, tc.arguments)
+                    if changes_page:
+                        changed_page = True
                     try:
                         output = tool.execute(**tc.arguments)
                     except Exception as exc:

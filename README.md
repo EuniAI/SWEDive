@@ -124,3 +124,24 @@ argus/
 ```
 
 `Agent.run()` calls `LLMClient.chat()` each step and dispatches any `ToolCall` objects to the matching `Tool.execute()`. The loop ends when the LLM replies without tool calls or `max_steps` is reached. **ShellTool** maintains a persistent bash session via `pexpect` — environment variables and working directory changes persist across calls. A host port is forwarded from the container and injected into the task prompt so the agent knows where to bind services.
+
+### Browser action observations
+
+Page-changing browser actions (navigation, click, hover, typing, key presses,
+scrolling, dragging, and reload) automatically return a screenshot. WebAgent
+executes at most one such action per model turn; additional actions receive a
+skipped result so the model can reconsider them after seeing the new screen.
+
+Each screenshot includes an `observation_id`, URL, viewport, and `wait_status` in
+its text metadata. Pass the latest `observation_id` with an interaction to reject
+coordinates based on an older observation. This checks observation ordering,
+not whether the page has changed autonomously since capture.
+
+The default visual wait samples screenshots until pixels remain unchanged for
+0.3 seconds, with a 2-second budget. These values can be set through
+`BrowserTool(settle_timeout=2.0, stable_for=0.3)`. On timeout, the latest captured
+frame is returned with `wait_status: timeout`; if capture fails throughout the
+budget, the result explicitly reports that no observation is available. Actions
+are not automatically retried. Visual stability does not prove application
+completion, so inspect the result and request a fresh screenshot when necessary.
+Explicit screenshots remain available for grid overlays and additional evidence.
