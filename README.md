@@ -1,4 +1,4 @@
-# Argus
+# SWEDive
 
 ![Python](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
@@ -12,7 +12,7 @@ Give an frontier agent a reliable tool to visually verify its code changes in a 
 - **Dual-agent collaboration** — a Code Agent fixes issues in a sandboxed Docker environment while a Web Agent visually verifies the result in a live browser
 - **Extensible tool system** — drop in any `Tool` subclass; built-in tools cover shell execution, browser control, and cross-agent delegation
 
-![Argus](docs/images/argus.png)
+![SWEDive](docs/images/swedive.png)
 
 ---
 
@@ -42,7 +42,7 @@ pytest -k test_name     # run a single test by name
 
 ## Running the General-Purpose Agent
 
-`run_agent.py` runs Argus on any task you describe. The agent executes inside a Docker container with a randomly assigned (or user-specified) host port forwarded, and optionally accepts images alongside the task description.
+`run_agent.py` runs SWEDive on any task you describe. The agent executes inside a Docker container with a randomly assigned (or user-specified) host port forwarded, and optionally accepts images alongside the task description.
 
 ```bash
 # Basic usage
@@ -70,7 +70,7 @@ JSON trajectory logs are saved under `logs/` by default.
 
 ## Running SWE-bench Multimodal
 
-`run_swebench_multimodal.py` evaluates Argus on the [SWE-bench Multimodal](https://huggingface.co/datasets/SWE-bench/SWE-bench_Multimodal) dataset.
+`run_swebench_multimodal.py` evaluates SWEDive on the [SWE-bench Multimodal](https://huggingface.co/datasets/SWE-bench/SWE-bench_Multimodal) dataset.
 
 ```bash
 # Run all test instances
@@ -91,18 +91,39 @@ cp configs/examples/swebench_multimodal.yaml config.yaml  # then fill in api_key
 
 JSON trajectory logs are saved under `logs/<instance_id>/` by default.
 
+For a no-grid ablation, use `configs/examples/swebench_multimodal_no_grid.yaml` as
+the starting config. It sets `web_agent.enable_grid: false` and replaces the
+grid-related coordinate instructions with instructions to estimate coordinates
+from the screenshot and viewport dimensions. The browser omits the `grid` and
+`grid_spacing` tool parameters and never draws a grid, even if the model requests
+one. Existing configs default to `enable_grid: true`.
+
+Keep the same model, temperature, and step limits as your baseline, and use a
+separate log directory and predictions file for each experiment. To start or
+resume a no-grid run on the official test split:
+
+```bash
+mkdir -p logs/no_grid
+touch logs/no_grid/predictions.jsonl
+python run_swebench_multimodal.py --config config.yaml --split test --workers 3 \
+  --resume logs/no_grid/predictions.jsonl
+```
+
+The runner generates patches; score the resulting predictions with the
+SWE-bench evaluation harness separately.
+
 ---
 
 ## Long-term Memory
 
-Argus optionally integrates with [EverMemOS](https://github.com/EverMind-AI/EverMemOS) for memory across runs. When enabled, the agent retrieves relevant past interactions and injects them into the system prompt before each run, then stores the new interaction afterward.
+SWEDive optionally integrates with [EverMemOS](https://github.com/EverMind-AI/EverMemOS) for memory across runs. When enabled, the agent retrieves relevant past interactions and injects them into the system prompt before each run, then stores the new interaction afterward.
 
 Enable with `enable_memory: true` under `agent:` in `config.yaml`.
 
 ## Architecture
 
 ```
-argus/
+swedive/
 ├── agent.py          # Agent loop: maintains history, dispatches tool calls
 ├── web_agent.py      # WebAgent: browser-controlling verification agent
 ├── config.py         # Config dataclasses: AgentConfig, WebAgentConfig (each with a nested LLMConfig and MemoryConfig)
@@ -145,3 +166,37 @@ budget, the result explicitly reports that no observation is available. Actions
 are not automatically retried. Visual stability does not prove application
 completion, so inspect the result and request a fresh screenshot when necessary.
 Explicit screenshots remain available for grid overlays and additional evidence.
+
+### Evidence-backed verification results
+
+`WebAgent.run()` now returns a JSON string rather than free-form prose.
+`run_with_screenshot()` retains its `(str, str | None)` signature, but its text is
+that JSON verdict and its image is only the cited current screenshot.
+`ask_web_agent` forwards the same result. Example:
+
+```json
+{
+  "status": "pass",
+  "reason": "verified",
+  "summary": "Submitting the form displayed the success message.",
+  "checks": [{"expected": "Success message", "observed": "Saved", "passed": true}],
+  "evidence_ids": ["obs_12"]
+}
+```
+
+A `pass` requires all checks to pass; a `fail` requires at least one failed check.
+Both require nonempty checks and evidence IDs from the current run, including
+the latest screenshot following the last page-changing action. Historical
+observations may also be cited for comparison. Starting a new page action
+invalidates the current final-image candidate, even if that action fails.
+
+Malformed verdicts, unknown IDs, or missing current evidence trigger correction
+within the existing step budget. `inconclusive` explicitly means unverified;
+its reason distinguishes `insufficient_evidence`, `navigation_failed`,
+`max_steps_reached`, `llm_error`, and `call_limit_reached` (the delegation limit).
+A navigation error must be recovered by successful navigation/reload before a
+pass/fail verdict is accepted. The validated result is also available as
+`WebAgent.last_result` and saved in the trajectory.
+
+These checks enforce evidence provenance and ordering, not the correctness of
+the model's visual interpretation or completeness of its chosen checks.

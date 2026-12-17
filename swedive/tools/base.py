@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
-from argus.data.content import Content
+from swedive.data.content import Content
 
 
 class Tool(ABC):

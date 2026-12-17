@@ -4,8 +4,8 @@ import logging
 import time
 from abc import ABC, abstractmethod
 
-from argus.data.message import AnyMessage, AssistantMessage
-from argus.tools.base import Tool
+from swedive.data.message import AnyMessage, AssistantMessage
+from swedive.tools.base import Tool
 
 logger = logging.getLogger(__name__)
 

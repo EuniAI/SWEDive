@@ -6,8 +6,8 @@ import json
 from copy import deepcopy
 from typing import Any
 
-from argus.data.content import Content
-from argus.tools.base import Tool
+from swedive.data.content import Content
+from swedive.tools.base import Tool
 
 
 class BrowserTool(Tool):
@@ -262,10 +262,10 @@ class BrowserTool(Tool):
             if grid:
                 spacing = int(kwargs.get("grid_spacing", 100))
                 await self._page.evaluate(f"""() => {{
-                    let g = document.getElementById('__argus_grid__');
+                    let g = document.getElementById('__swedive_grid__');
                     if (g) g.remove();
                     g = document.createElement('canvas');
-                    g.id = '__argus_grid__';
+                    g.id = '__swedive_grid__';
                     const vw = window.innerWidth, vh = window.innerHeight;
                     g.width = vw; g.height = vh;
                     g.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none;z-index:999998';
@@ -287,7 +287,7 @@ class BrowserTool(Tool):
             png_bytes = await self._page.screenshot(full_page=False)
             if grid:
                 await self._page.evaluate(
-                    "() => { const g = document.getElementById('__argus_grid__'); if (g) g.remove(); }"
+                    "() => { const g = document.getElementById('__swedive_grid__'); if (g) g.remove(); }"
                 )
             b64 = base64.b64encode(png_bytes).decode()
             vp = self._page.viewport_size or {"width": "?", "height": "?"}

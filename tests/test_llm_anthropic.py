@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from argus.data.content import Content
-from argus.data.message import (
+from swedive.data.content import Content
+from swedive.data.message import (
     AssistantMessage,
     SystemMessage,
     ToolCall,
@@ -11,7 +11,7 @@ from argus.data.message import (
     ToolResult,
     UserMessage,
 )
-from argus.llm.anthropic import AnthropicClient
+from swedive.llm.anthropic import AnthropicClient
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -19,7 +19,7 @@ from argus.llm.anthropic import AnthropicClient
 
 
 def make_client() -> AnthropicClient:
-    with patch("argus.llm.anthropic.anthropic.Anthropic"):
+    with patch("swedive.llm.anthropic.anthropic.Anthropic"):
         client = AnthropicClient(api_key="test-key")
     return client
 
@@ -155,7 +155,7 @@ def test_do_chat_calls_api_and_parses_response():
 
     client.client.messages.create.return_value = fake_response
 
-    from argus.tools.base import Tool
+    from swedive.tools.base import Tool
 
     class FakeTool(Tool):
         name = "shell"

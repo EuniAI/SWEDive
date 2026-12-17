@@ -1,5 +1,5 @@
-from argus.data.content import Content
-from argus.data.message import (
+from swedive.data.content import Content
+from swedive.data.message import (
     AnyMessage,
     AssistantMessage,
     BaseMessage,

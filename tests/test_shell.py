@@ -3,12 +3,12 @@ from unittest.mock import patch
 import pytest
 from docker.errors import DockerException
 
-from argus.tools.shell import ShellTool
+from swedive.tools.shell import ShellTool
 
 
 def test_cleanup_is_safe_when_docker_connection_fails():
     tool = ShellTool.__new__(ShellTool)
-    with patch("argus.tools.shell.docker.from_env", side_effect=DockerException("unavailable")):
+    with patch("swedive.tools.shell.docker.from_env", side_effect=DockerException("unavailable")):
         with pytest.raises(DockerException, match="unavailable"):
             tool.__init__("python:3.11")
     tool.cleanup()
@@ -17,8 +17,8 @@ def test_cleanup_is_safe_when_docker_connection_fails():
 @pytest.mark.parametrize("platform", [None, "linux/amd64"])
 def test_shell_passes_platform_to_pull_and_run(platform):
     with (
-        patch("argus.tools.shell.docker.from_env") as from_env,
-        patch("argus.tools.shell.pexpect.spawn"),
+        patch("swedive.tools.shell.docker.from_env") as from_env,
+        patch("swedive.tools.shell.pexpect.spawn"),
     ):
         tool = ShellTool("test-image", platform=platform)
         try:

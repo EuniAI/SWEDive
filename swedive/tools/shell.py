@@ -6,8 +6,8 @@ import uuid
 import docker
 import pexpect
 
-from argus.data.content import Content
-from argus.tools.base import Tool
+from swedive.data.content import Content
+from swedive.tools.base import Tool
 
 logger = logging.getLogger(__name__)
 

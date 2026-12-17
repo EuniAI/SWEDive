@@ -5,9 +5,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from argus.data.content import Content
-from argus.data.message import AssistantMessage, ToolCall, ToolMessage
-from argus.web_agent import WebAgent
+from swedive.data.content import Content
+from swedive.data.message import AssistantMessage, ToolCall, ToolMessage
+from swedive.web_agent import WebAgent
 
 
 def observation(identifier="obs_1", image="frame"):
@@ -39,14 +39,14 @@ def make_agent(responses, outputs=(), max_steps=10):
     browser = MagicMock()
     browser.name = "browser"
     browser.execute.side_effect = outputs
-    with patch("argus.web_agent.BrowserTool", return_value=browser):
+    with patch("swedive.web_agent.BrowserTool", return_value=browser):
         agent = WebAgent(llm=llm, max_steps=max_steps)
     return agent
 
 
 @pytest.mark.parametrize("enable_grid", [True, False])
 def test_grid_setting_is_forwarded_to_browser(enable_grid):
-    with patch("argus.web_agent.BrowserTool") as browser_class:
+    with patch("swedive.web_agent.BrowserTool") as browser_class:
         WebAgent(llm=MagicMock(), headless=False, enable_grid=enable_grid)
     browser_class.assert_called_once_with(headless=False, enable_grid=enable_grid)
 
@@ -235,7 +235,7 @@ def test_final_verdict_is_saved_in_trajectory(tmp_path):
     ],
 )
 def test_malformed_fields_cannot_pass(patch_value):
-    from argus.data.verification import VerificationResult
+    from swedive.data.verification import VerificationResult
 
     payload = json.loads(verdict().content)
     payload.update(patch_value)
@@ -244,7 +244,7 @@ def test_malformed_fields_cannot_pass(patch_value):
 
 
 def test_delegation_forwards_validated_verdict_and_only_current_image():
-    from argus.tools.ask_web_agent import AskWebAgentTool
+    from swedive.tools.ask_web_agent import AskWebAgentTool
 
     agent = make_agent(
         [
@@ -260,7 +260,7 @@ def test_delegation_forwards_validated_verdict_and_only_current_image():
 
 
 def test_call_limit_returns_structured_inconclusive():
-    from argus.tools.ask_web_agent import AskWebAgentTool
+    from swedive.tools.ask_web_agent import AskWebAgentTool
 
     agent = make_agent([])
     result = AskWebAgentTool(agent, max_calls=0).execute("http://localhost")

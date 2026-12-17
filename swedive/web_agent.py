@@ -6,8 +6,8 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from argus.data.content import Content
-from argus.data.message import (
+from swedive.data.content import Content
+from swedive.data.message import (
     AnyMessage,
     AssistantMessage,
     SystemMessage,
@@ -15,9 +15,9 @@ from argus.data.message import (
     ToolResult,
     UserMessage,
 )
-from argus.data.verification import VerificationResult
-from argus.llm.base import LLMClient
-from argus.tools.browser import BrowserTool
+from swedive.data.verification import VerificationResult
+from swedive.llm.base import LLMClient
+from swedive.tools.browser import BrowserTool
 
 logger = logging.getLogger(__name__)
 

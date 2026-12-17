@@ -2,16 +2,16 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from argus.agent import Agent
-from argus.data.content import Content
-from argus.data.message import (
+from swedive.agent import Agent
+from swedive.data.content import Content
+from swedive.data.message import (
     AssistantMessage,
     SystemMessage,
     ToolCall,
     ToolMessage,
     UserMessage,
 )
-from argus.tools.base import Tool
+from swedive.tools.base import Tool
 
 # ---------------------------------------------------------------------------
 # Helpers

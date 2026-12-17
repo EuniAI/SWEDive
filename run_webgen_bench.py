@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Argus agent on WebGen-Bench instances."""
+"""Run SWEDive agent on WebGen-Bench instances."""
 
 from __future__ import annotations
 
@@ -13,14 +13,14 @@ from pathlib import Path
 
 from datasets import load_dataset
 
-from argus import Agent, AskWebAgentTool, WebAgent
-from argus.config import AgentConfig, Config, LLMConfig, WebAgentConfig
-from argus.data.content import Content
-from argus.llm.anthropic import AnthropicClient
-from argus.llm.base import LLMClient
-from argus.llm.openai import OpenAIClient
-from argus.tools.checklist import ChecklistTool
-from argus.tools.shell import ShellTool
+from swedive import Agent, AskWebAgentTool, WebAgent
+from swedive.config import AgentConfig, Config, LLMConfig, WebAgentConfig
+from swedive.data.content import Content
+from swedive.llm.anthropic import AnthropicClient
+from swedive.llm.base import LLMClient
+from swedive.llm.openai import OpenAIClient
+from swedive.tools.checklist import ChecklistTool
+from swedive.tools.shell import ShellTool
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -193,7 +193,7 @@ def _run_instance(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run Argus on WebGen-Bench")
+    parser = argparse.ArgumentParser(description="Run SWEDive on WebGen-Bench")
     parser.add_argument("--config", default="webgen_bench.yaml", help="Path to config YAML")
     parser.add_argument("--split", default="test", help="Dataset split (test / train)")
     parser.add_argument(

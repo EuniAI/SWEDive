@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from argus.tools.browser import BrowserTool
+from swedive.tools.browser import BrowserTool
 
 
 @pytest.fixture

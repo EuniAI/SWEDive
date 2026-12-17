@@ -4,8 +4,8 @@ import json
 
 import openai
 
-from argus.data.content import Content
-from argus.data.message import (
+from swedive.data.content import Content
+from swedive.data.message import (
     AnyMessage,
     AssistantMessage,
     SystemMessage,
@@ -13,8 +13,8 @@ from argus.data.message import (
     ToolMessage,
     UserMessage,
 )
-from argus.llm.base import LLMClient
-from argus.tools.base import Tool
+from swedive.llm.base import LLMClient
+from swedive.tools.base import Tool
 
 
 class OpenAIClient(LLMClient):

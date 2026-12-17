@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from argus.data.content import Content
-from argus.tools.base import Tool
+from swedive.data.content import Content
+from swedive.tools.base import Tool
 
 
 class ChecklistTool(Tool):

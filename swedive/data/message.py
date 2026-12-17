@@ -4,7 +4,7 @@ from abc import ABC
 from dataclasses import dataclass, field
 from typing import Any
 
-from argus.data.content import Content
+from swedive.data.content import Content
 
 # ---------------------------------------------------------------------------
 # Tool primitives

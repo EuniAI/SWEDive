@@ -3,8 +3,8 @@ from __future__ import annotations
 import json
 from unittest.mock import MagicMock, patch
 
-from argus.data.content import Content
-from argus.data.message import (
+from swedive.data.content import Content
+from swedive.data.message import (
     AssistantMessage,
     SystemMessage,
     ToolCall,
@@ -12,7 +12,7 @@ from argus.data.message import (
     ToolResult,
     UserMessage,
 )
-from argus.llm.openai import OpenAIClient
+from swedive.llm.openai import OpenAIClient
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -21,7 +21,7 @@ from argus.llm.openai import OpenAIClient
 
 def make_client() -> OpenAIClient:
     """Return an OpenAIClient with a mocked underlying openai.OpenAI client."""
-    with patch("argus.llm.openai.openai.OpenAI"):
+    with patch("swedive.llm.openai.openai.OpenAI"):
         client = OpenAIClient(api_key="test-key")
     return client
 
@@ -212,7 +212,7 @@ def test_do_chat_calls_api_and_parses_response():
 
     client.client.chat.completions.create.return_value = fake_response
 
-    from argus.tools.base import Tool
+    from swedive.tools.base import Tool
 
     class FakeTool(Tool):
         name = "shell"

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from argus.data.content import Content
-from argus.tools.ask_web_agent import AskWebAgentTool
+from swedive.data.content import Content
+from swedive.tools.ask_web_agent import AskWebAgentTool
 
 # ---------------------------------------------------------------------------
 # Helpers

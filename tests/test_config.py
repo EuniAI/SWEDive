@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from argus.config import AgentConfig, Config, LLMConfig, MemoryConfig, WebAgentConfig
+from swedive.config import AgentConfig, Config, LLMConfig, MemoryConfig, WebAgentConfig
 
 # ---------------------------------------------------------------------------
 # Helpers

@@ -11,14 +11,14 @@ from pathlib import Path
 
 import requests
 
-from argus import Agent, AskWebAgentTool, EverMindMemory, WebAgent
-from argus.config import AgentConfig, Config, LLMConfig, WebAgentConfig
-from argus.data.content import Content
-from argus.llm.anthropic import AnthropicClient
-from argus.llm.base import LLMClient
-from argus.llm.openai import OpenAIClient
-from argus.tools.checklist import ChecklistTool
-from argus.tools.shell import ShellTool
+from swedive import Agent, AskWebAgentTool, EverMindMemory, WebAgent
+from swedive.config import AgentConfig, Config, LLMConfig, WebAgentConfig
+from swedive.data.content import Content
+from swedive.llm.anthropic import AnthropicClient
+from swedive.llm.base import LLMClient
+from swedive.llm.openai import OpenAIClient
+from swedive.tools.checklist import ChecklistTool
+from swedive.tools.shell import ShellTool
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -124,7 +124,7 @@ def _build_agent(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Run the Argus multimodal code agent on an arbitrary task."
+        description="Run the SWEDive multimodal code agent on an arbitrary task."
     )
     parser.add_argument("--config", help="Path to config.yaml", required=True)
     parser.add_argument(

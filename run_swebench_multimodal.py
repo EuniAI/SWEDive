@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Argus agent on SWE-bench Multimodal instances."""
+"""Run SWEDive agent on SWE-bench Multimodal instances."""
 
 from __future__ import annotations
 
@@ -16,14 +16,14 @@ from pathlib import Path
 import requests
 from datasets import load_dataset
 
-from argus import Agent, AskWebAgentTool, EverMindMemory, WebAgent
-from argus.config import AgentConfig, Config, LLMConfig, WebAgentConfig
-from argus.data.content import Content
-from argus.llm.anthropic import AnthropicClient
-from argus.llm.base import LLMClient
-from argus.llm.openai import OpenAIClient
-from argus.tools.checklist import ChecklistTool
-from argus.tools.shell import ShellTool
+from swedive import Agent, AskWebAgentTool, EverMindMemory, WebAgent
+from swedive.config import AgentConfig, Config, LLMConfig, WebAgentConfig
+from swedive.data.content import Content
+from swedive.llm.anthropic import AnthropicClient
+from swedive.llm.base import LLMClient
+from swedive.llm.openai import OpenAIClient
+from swedive.tools.checklist import ChecklistTool
+from swedive.tools.shell import ShellTool
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -196,7 +196,7 @@ def _run_instance(
         record = json.dumps(
             {
                 "instance_id": instance_id,
-                "model_name_or_path": "Argus",
+                "model_name_or_path": "SWEDive",
                 "model_patch": patch,
             }
         )
@@ -226,7 +226,7 @@ def _completed_ids(path: Path) -> set[str]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run Argus on SWE-bench Multimodal")
+    parser = argparse.ArgumentParser(description="Run SWEDive on SWE-bench Multimodal")
     parser.add_argument("--config", default="config.yaml", help="Path to config.yaml")
     parser.add_argument("--split", default="test", help="Dataset split (test / dev)")
     parser.add_argument(

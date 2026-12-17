@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "argus"
+name = "swedive"
 version = "0.1.0"
-description = "A minimal SWE-agent: give an LLM tools and let it autonomously loop to accomplish a goal."
+description = "SWEDive: An Autonomous Software Engineering Agent with Interactive Visual Verification"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

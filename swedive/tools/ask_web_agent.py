@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from argus.data.content import Content
-from argus.data.verification import VerificationResult
-from argus.tools.base import Tool
+from swedive.data.content import Content
+from swedive.data.verification import VerificationResult
+from swedive.tools.base import Tool
 
 if TYPE_CHECKING:
-    from argus.web_agent import WebAgent
+    from swedive.web_agent import WebAgent
 
 
 class AskWebAgentTool(Tool):

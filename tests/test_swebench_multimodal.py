@@ -5,7 +5,7 @@ from unittest.mock import call, patch
 
 import pytest
 
-from argus.config import WebAgentConfig
+from swedive.config import WebAgentConfig
 from run_swebench_multimodal import _build_task_with_images, _build_web_agent, _completed_ids, main
 
 

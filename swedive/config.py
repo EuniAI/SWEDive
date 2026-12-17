@@ -58,7 +58,7 @@ class WebAgentConfig:
 
 @dataclass
 class Config:
-    """Top-level Argus configuration."""
+    """Top-level SWEDive configuration."""
 
     agent: AgentConfig = field(default_factory=AgentConfig)
     web_agent: WebAgentConfig = field(default_factory=WebAgentConfig)
