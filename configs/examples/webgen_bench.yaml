@@ -2,7 +2,7 @@ agent:
   max_steps: 60
   log_dir: logs/webgen/
   enable_memory: false
-  summarize_threshold: 7000  # chars; tool outputs longer than this are summarized
+  summarize_threshold: 100000  # chars; tool outputs longer than this are summarized
   system_prompt: |
     You are an expert web developer that builds complete web applications from scratch.
     You operate in a REPL (Read-Eval-Print Loop) environment where you must issue exactly ONE shell tool call at a time.

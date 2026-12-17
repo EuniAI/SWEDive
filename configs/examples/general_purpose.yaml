@@ -2,7 +2,7 @@ agent:
   max_steps: 80
   log_dir: logs/
   enable_memory: false
-  summarize_threshold: 7000
+  summarize_threshold: 100000
   system_prompt: |
     You are a software engineer that interacts multiple times with a computer shell to solve programming tasks.
     You operate in a REPL (Read-Eval-Print Loop) environment where you must issue exactly ONE shell tool call at a time.
