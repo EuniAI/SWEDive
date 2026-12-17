@@ -22,7 +22,11 @@ from swedive.tools.base import Tool
 class EchoTool(Tool):
     name = "echo"
     description = "Echoes input"
-    parameters: ClassVar[dict] = {"type": "object", "properties": {"msg": {"type": "string"}}, "required": ["msg"]}
+    parameters: ClassVar[dict] = {
+        "type": "object",
+        "properties": {"msg": {"type": "string"}},
+        "required": ["msg"],
+    }
 
     def execute(self, msg: str = "", **kwargs) -> Content:
         return Content(text=f"echo: {msg}")

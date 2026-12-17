@@ -100,8 +100,8 @@ class ShellTool(Tool):
     def execute(self, *, command: str) -> Content:  # type: ignore[override]
         try:
             shell = self._ensure_shell()
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("Failed to start shell: %s", exc)
+        except Exception as exc:
+            logger.exception("Failed to start shell")
             return Content(text=f"[error: failed to start shell: {exc}]")
 
         marker = f"__ARGUS_DONE_{uuid.uuid4().hex[:8]}__"
