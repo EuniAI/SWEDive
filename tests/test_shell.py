@@ -8,9 +8,11 @@ from swedive.tools.shell import ShellTool
 
 def test_cleanup_is_safe_when_docker_connection_fails():
     tool = ShellTool.__new__(ShellTool)
-    with patch("swedive.tools.shell.docker.from_env", side_effect=DockerException("unavailable")):
-        with pytest.raises(DockerException, match="unavailable"):
-            tool.__init__("python:3.11")
+    with (
+        patch("swedive.tools.shell.docker.from_env", side_effect=DockerException("unavailable")),
+        pytest.raises(DockerException, match="unavailable"),
+    ):
+        tool.__init__("python:3.11")
     tool.cleanup()
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import ClassVar
 from unittest.mock import MagicMock
 
 from swedive.agent import Agent
@@ -21,7 +22,7 @@ from swedive.tools.base import Tool
 class EchoTool(Tool):
     name = "echo"
     description = "Echoes input"
-    parameters = {"type": "object", "properties": {"msg": {"type": "string"}}, "required": ["msg"]}
+    parameters: ClassVar[dict] = {"type": "object", "properties": {"msg": {"type": "string"}}, "required": ["msg"]}
 
     def execute(self, msg: str = "", **kwargs) -> Content:
         return Content(text=f"echo: {msg}")
@@ -93,7 +94,7 @@ def test_tool_output_exceeds_threshold_calls_summarize(monkeypatch):
     class BigTool(Tool):
         name = "big"
         description = "returns big output"
-        parameters = {"type": "object", "properties": {}}
+        parameters: ClassVar[dict] = {"type": "object", "properties": {}}
 
         def execute(self, **kwargs) -> Content:
             return Content(text=big_output, images=["img1"])

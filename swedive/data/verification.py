@@ -26,7 +26,7 @@ class VerificationResult:
                 "Return a JSON object, without Markdown fences or surrounding prose"
             ) from exc
         if not isinstance(value, dict):
-            raise ValueError("Completion must be a JSON object")
+            raise ValueError("Completion must be a JSON object")  # noqa: TRY004
         status = value.get("status")
         if status not in ("pass", "fail", "inconclusive"):
             raise ValueError("status must be pass, fail, or inconclusive")
@@ -35,7 +35,7 @@ class VerificationResult:
             raise ValueError("summary must be nonempty text")
         checks = value.get("checks")
         if not isinstance(checks, list):
-            raise ValueError("checks must be a list")
+            raise ValueError("checks must be a list")  # noqa: TRY004
         for check in checks:
             if (
                 not isinstance(check, dict)

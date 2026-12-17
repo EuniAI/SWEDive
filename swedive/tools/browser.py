@@ -4,7 +4,7 @@ import asyncio
 import base64
 import json
 from copy import deepcopy
-from typing import Any
+from typing import Any, ClassVar
 
 from swedive.data.content import Content
 from swedive.tools.base import Tool
@@ -41,7 +41,7 @@ class BrowserTool(Tool):
         "issue at most one page-changing action per turn. Pass its observation_id with the next "
         "interaction to reject coordinates based on an older observation."
     )
-    parameters = {
+    parameters: ClassVar[dict[str, Any]] = {
         "type": "object",
         "properties": {
             "action": {
@@ -207,7 +207,7 @@ class BrowserTool(Tool):
                     self._page.screenshot(full_page=False, timeout=max(1, remaining * 1000)),
                     timeout=remaining,
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001
                 # Navigation may destroy the execution context while observing.
                 # Retry within the same budget and keep any frame already captured.
                 await asyncio.sleep(min(0.1, max(0, deadline - loop.time())))

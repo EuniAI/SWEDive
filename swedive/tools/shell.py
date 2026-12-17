@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from typing import ClassVar
 
 import docker
 import pexpect
@@ -21,7 +22,7 @@ class ShellTool(Tool):
 
     name = "shell"
     description = "Execute a bash command and return its output."
-    parameters = {
+    parameters: ClassVar[dict] = {
         "type": "object",
         "properties": {
             "command": {
@@ -99,8 +100,8 @@ class ShellTool(Tool):
     def execute(self, *, command: str) -> Content:  # type: ignore[override]
         try:
             shell = self._ensure_shell()
-        except Exception as exc:
-            logger.error("Failed to start shell: %s", exc, exc_info=True)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Failed to start shell: %s", exc)
             return Content(text=f"[error: failed to start shell: {exc}]")
 
         marker = f"__ARGUS_DONE_{uuid.uuid4().hex[:8]}__"

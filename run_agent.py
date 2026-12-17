@@ -28,12 +28,12 @@ DEFAULT_DOCKER_IMAGE = "python:3.11"
 
 def _load_image(source: str) -> str | None:
     """Load an image from a local path or URL and return base64-encoded bytes."""
-    if source.startswith("http://") or source.startswith("https://"):
+    if source.startswith(("http://", "https://")):
         try:
             resp = requests.get(source, timeout=15)
             resp.raise_for_status()
             return base64.b64encode(resp.content).decode()
-        except Exception as exc:
+        except requests.RequestException as exc:
             logger.warning("Failed to download image %s: %s", source, exc)
             return None
     path = Path(source)

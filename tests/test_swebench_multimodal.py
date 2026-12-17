@@ -5,8 +5,8 @@ from unittest.mock import call, patch
 
 import pytest
 
-from swedive.config import WebAgentConfig
 from run_swebench_multimodal import _build_task_with_images, _build_web_agent, _completed_ids, main
+from swedive.config import WebAgentConfig
 
 
 @pytest.mark.parametrize("enable_grid", [True, False])

@@ -83,7 +83,7 @@ def _fetch_image_b64(url: str) -> str | None:
         resp = requests.get(url, timeout=15)
         resp.raise_for_status()
         return base64.b64encode(resp.content).decode()
-    except Exception as exc:
+    except requests.RequestException as exc:
         logger.warning("Failed to download image %s: %s", url, exc)
         return None
 
@@ -216,9 +216,9 @@ def _completed_ids(path: Path) -> set[str]:
             try:
                 record = json.loads(line)
                 if not isinstance(record, dict) or not isinstance(record.get("instance_id"), str):
-                    raise ValueError("missing instance_id")
+                    raise ValueError("missing instance_id")  # noqa: TRY004
                 if not isinstance(record.get("model_patch"), str):
-                    raise ValueError("missing model_patch")
+                    raise ValueError("missing model_patch")  # noqa: TRY004
             except ValueError as exc:
                 raise ValueError(f"Invalid prediction at {path}:{line_number}: {exc}") from exc
             completed.add(record["instance_id"])

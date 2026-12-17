@@ -21,7 +21,7 @@ class LLMClient(ABC):
         for attempt in range(self.max_retries):
             try:
                 return self._do_chat(messages, tools)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 last_exc = exc
                 if attempt < self.max_retries - 1:
                     delay = self.retry_delay * (2**attempt)

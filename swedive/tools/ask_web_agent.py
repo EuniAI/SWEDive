@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from swedive.data.content import Content
 from swedive.data.verification import VerificationResult
@@ -27,7 +27,7 @@ class AskWebAgentTool(Tool):
         "Returns JSON with status (pass/fail/inconclusive), reason, summary, checks and evidence_ids, plus the cited current screenshot when available. Treat inconclusive as unverified, not success. "
         "IMPORTANT: you may call this tool at most 10 times in total — use these calls wisely (e.g. only after the server is confirmed up, and after each meaningful fix)."
     )
-    parameters = {
+    parameters: ClassVar[dict[str, Any]] = {
         "type": "object",
         "properties": {
             "url": {

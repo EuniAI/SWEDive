@@ -165,7 +165,7 @@ class WebAgent:
             logger.info("[WebAgent] Step %d/%d", step + 1, self.max_steps)
             try:
                 response = self.llm.chat(self._messages, self.tool_list)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 return self._finish(
                     VerificationResult(
                         status="inconclusive",
@@ -215,7 +215,7 @@ class WebAgent:
                         self._last_screenshot = None
                     try:
                         output = tool.execute(**tc.arguments)
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001
                         output = Content(text=f"[error: {exc}]")
                     if tc.name == self.browser.name:
                         if tc.arguments.get("action") in ("navigate", "reload"):

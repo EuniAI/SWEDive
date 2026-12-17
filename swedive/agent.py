@@ -90,7 +90,7 @@ class Agent:
                 text=f"{warning}[Output was {len(output.text)} chars — summarized below]\n{summary}",
                 images=output.images,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning("Failed to summarize tool output: %s", exc)
             truncated = output.text[: self.summarize_threshold]
             return Content(
@@ -138,7 +138,7 @@ class Agent:
                     logger.info("Calling tool %s(%s)", tc.name, tc.arguments)
                     try:
                         output = tool.execute(**tc.arguments)
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001
                         output = Content(text=f"[error: {exc}]")
 
                 if len(output.text) > self.summarize_threshold:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import ClassVar
 from unittest.mock import MagicMock, patch
 
 from swedive.data.content import Content
@@ -160,7 +161,7 @@ def test_do_chat_calls_api_and_parses_response():
     class FakeTool(Tool):
         name = "shell"
         description = "runs shell"
-        parameters = {"type": "object", "properties": {}}
+        parameters: ClassVar[dict] = {"type": "object", "properties": {}}
 
         def execute(self, **kwargs):
             return Content(text="ok")

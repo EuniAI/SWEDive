@@ -57,7 +57,7 @@ class EverMindMemory:
             )
             resp.raise_for_status()
             logger.debug("Stored memory (role=%s, chars=%d)", role, len(content))
-        except Exception as exc:
+        except requests.RequestException as exc:
             logger.warning("EverMind store failed: %s", exc)
 
     def search(self, query: str) -> list[dict[str, Any]]:
@@ -86,7 +86,7 @@ class EverMindMemory:
             memories: list[dict[str, Any]] = result.get("memories", [])
             logger.debug("Retrieved %d memories for: %s", len(memories), query)
             return memories
-        except Exception as exc:
+        except requests.RequestException as exc:
             logger.warning("EverMind search failed: %s", exc)
             return []
 

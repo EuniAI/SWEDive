@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from swedive.data.content import Content
 from swedive.tools.base import Tool
@@ -17,7 +17,7 @@ class ChecklistTool(Tool):
         "'add' to append a new step discovered mid-task, "
         "and 'view' to see current state."
     )
-    parameters: dict[str, Any] = {
+    parameters: ClassVar[dict[str, Any]] = {
         "type": "object",
         "properties": {
             "action": {

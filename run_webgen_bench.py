@@ -111,7 +111,7 @@ def _save_workspace(shell: ShellTool, result_dir: Path) -> None:
             if len(parts) == 1:
                 continue  # skip the root "workspace" entry itself
             member.name = str(Path(*parts[1:]))
-            tar.extract(member, path=result_dir)  # noqa: S202
+            tar.extract(member, path=result_dir)
 
 
 def _build_llm(cfg: LLMConfig) -> LLMClient:
