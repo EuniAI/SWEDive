@@ -1,163 +1,269 @@
 from __future__ import annotations
 
+import json
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from argus.data.content import Content
-from argus.data.message import (
-    AssistantMessage,
-    ToolCall,
-    ToolMessage,
-)
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+from argus.data.message import AssistantMessage, ToolCall, ToolMessage
+from argus.web_agent import WebAgent
 
 
-def make_web_agent(llm_responses, tool_return_content=None):
-    """
-    Create a WebAgent with:
-      - a mocked LLM whose chat() returns the given responses in order
-      - a mocked BrowserTool whose execute() returns tool_return_content
-    """
-    from argus.web_agent import WebAgent
+def observation(identifier="obs_1", image="frame"):
+    return Content(
+        text=f'Observed\nObservation: {{"observation_id": "{identifier}"}}', images=[image]
+    )
 
-    mock_llm = MagicMock()
-    mock_llm.chat.side_effect = list(llm_responses)
 
-    mock_browser = MagicMock()
-    mock_browser.name = "browser"
-    if tool_return_content is not None:
-        mock_browser.execute.return_value = tool_return_content
+def verdict(status="pass", ids=None, passed=True):
+    return AssistantMessage(
+        content=json.dumps(
+            {
+                "status": status,
+                "summary": "Verified result",
+                "checks": [{"expected": "Saved message", "observed": "Saved", "passed": passed}],
+                "evidence_ids": ["obs_1"] if ids is None else ids,
+            }
+        )
+    )
 
-    with patch("argus.web_agent.BrowserTool", return_value=mock_browser):
-        agent = WebAgent(llm=mock_llm, system_prompt="", max_steps=5)
 
-    # Replace tools dict so our mock is found by name
-    agent.tools = {"browser": mock_browser}
-    agent.tool_list = [mock_browser]
-    agent.llm = mock_llm
+def action(name="screenshot", identifier="tool1"):
+    return ToolCall(id=identifier, name="browser", arguments={"action": name})
+
+
+def make_agent(responses, outputs=(), max_steps=10):
+    llm = MagicMock()
+    llm.chat.side_effect = responses
+    browser = MagicMock()
+    browser.name = "browser"
+    browser.execute.side_effect = outputs
+    with patch("argus.web_agent.BrowserTool", return_value=browser):
+        agent = WebAgent(llm=llm, max_steps=max_steps)
     return agent
 
 
-# ---------------------------------------------------------------------------
-# WebAgent.run() tests
-# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("enable_grid", [True, False])
+def test_grid_setting_is_forwarded_to_browser(enable_grid):
+    with patch("argus.web_agent.BrowserTool") as browser_class:
+        WebAgent(llm=MagicMock(), headless=False, enable_grid=enable_grid)
+    browser_class.assert_called_once_with(headless=False, enable_grid=enable_grid)
 
 
-def test_single_step_with_screenshot_returns_text_and_sets_last_screenshot():
-    """LLM calls browser tool, tool returns screenshot, LLM returns final text."""
-    screenshot_b64 = "screenshotdata"
-    browser_content = Content(text="Page loaded", images=[screenshot_b64])
-
-    tc = ToolCall(id="tc1", name="browser", arguments={"action": "screenshot"})
-    step1 = AssistantMessage(content=None, tool_calls=[tc])
-    step2 = AssistantMessage(content="Page looks good.", tool_calls=[])
-
-    agent = make_web_agent([step1, step2], tool_return_content=browser_content)
-
-    result = agent.run(Content(text="check this page"))
-    assert result == "Page looks good."
-    assert agent._last_screenshot == screenshot_b64
+def test_valid_pass_returns_structured_result_and_cited_image():
+    agent = make_agent([AssistantMessage(tool_calls=[action()]), verdict()], [observation()])
+    text, image = agent.run_with_screenshot(Content(text="task"))
+    result = json.loads(text)
+    assert result["status"] == "pass"
+    assert result["reason"] == "verified"
+    assert result["evidence_ids"] == ["obs_1"]
+    assert image == "frame"
+    assert agent.last_result.to_json() == text
 
 
-def test_max_steps_reached_returns_sentinel():
-    """When max_steps exhausted and last message is a ToolMessage, return sentinel."""
-    tc = ToolCall(id="tc1", name="browser", arguments={"action": "screenshot"})
-    looping_response = AssistantMessage(content=None, tool_calls=[tc])
-    browser_content = Content(text="output")
-
-    mock_llm = MagicMock()
-    mock_llm.chat.return_value = looping_response
-
-    from argus.web_agent import WebAgent
-
-    mock_browser = MagicMock()
-    mock_browser.name = "browser"
-    mock_browser.execute.return_value = browser_content
-
-    with patch("argus.web_agent.BrowserTool", return_value=mock_browser):
-        agent = WebAgent(llm=mock_llm, max_steps=2)
-
-    agent.tools = {"browser": mock_browser}
-    agent.tool_list = [mock_browser]
-    agent.llm = mock_llm
-
-    result = agent.run(Content(text="task"))
-    assert result == "[max steps reached]"
-    assert mock_llm.chat.call_count == 2
-
-
-def test_unknown_tool_name_produces_error_content():
-    """Calling a tool name not in tools dict puts error text into the ToolMessage."""
-    tc = ToolCall(id="tc1", name="unknown_tool", arguments={})
-    step1 = AssistantMessage(content=None, tool_calls=[tc])
-    step2 = AssistantMessage(content="Error handled.", tool_calls=[])
-
-    agent = make_web_agent([step1, step2])
-
-    agent.run(Content(text="task"))
-    tool_msgs = [m for m in agent._messages if isinstance(m, ToolMessage)]
-    assert len(tool_msgs) == 1
-    assert "unknown tool" in tool_msgs[0].tool_result.content.text
-    assert "unknown_tool" in tool_msgs[0].tool_result.content.text
-
-
-def test_run_with_screenshot_returns_tuple():
-    """run_with_screenshot returns (text, screenshot)."""
-    screenshot_b64 = "myscreenshot"
-    browser_content = Content(text="Navigated", images=[screenshot_b64])
-
-    tc = ToolCall(id="tc1", name="browser", arguments={"action": "navigate", "url": "http://x"})
-    step1 = AssistantMessage(content=None, tool_calls=[tc])
-    step2 = AssistantMessage(content="Navigation complete.", tool_calls=[])
-
-    agent = make_web_agent([step1, step2], tool_return_content=browser_content)
-
-    text, screenshot = agent.run_with_screenshot(Content(text="navigate to x"))
-    assert text == "Navigation complete."
-    assert screenshot == screenshot_b64
-
-
-def test_last_screenshot_reset_at_start_of_run():
-    """_last_screenshot is None at the start of each run()."""
-    step1 = AssistantMessage(content="done", tool_calls=[])
-    agent = make_web_agent([step1])
-    agent._last_screenshot = "stale_screenshot"
-
-    agent.run(Content(text="task"))
-    # No tool called so no new screenshot set; confirm it was reset at start
-    # (it stays None since no tool call with image happened)
-    assert agent._last_screenshot is None
-
-
-def test_only_one_page_action_per_turn_and_all_calls_get_results():
-    calls = [
-        ToolCall(id="click1", name="browser", arguments={"action": "click", "x": 1, "y": 2}),
-        ToolCall(id="click2", name="browser", arguments={"action": "click", "x": 3, "y": 4}),
-        ToolCall(id="text", name="browser", arguments={"action": "get_text"}),
-    ]
-    agent = make_web_agent(
-        [AssistantMessage(tool_calls=calls), AssistantMessage(content="done")],
-        Content(text="observed", images=["frame"]),
+def test_failed_check_returns_fail():
+    agent = make_agent(
+        [AssistantMessage(tool_calls=[action()]), verdict("fail", passed=False)], [observation()]
     )
-    agent.run(Content(text="task"))
-    assert agent.browser.execute.call_count == 2
-    results = [m.tool_result for m in agent._messages if isinstance(m, ToolMessage)]
-    assert [result.tool_call_id for result in results] == ["click1", "click2", "text"]
-    assert "skipped" in results[1].content.text
-    assert agent._last_screenshot == "frame"
+    result = json.loads(agent.run(Content(text="task")))
+    assert result["status"] == "fail"
+    assert result["reason"] == "check_failed"
 
 
-def test_page_action_budget_resets_next_turn():
-    click = ToolCall(id="one", name="browser", arguments={"action": "click", "x": 1, "y": 2})
-    agent = make_web_agent(
+@pytest.mark.parametrize(
+    "completion",
+    [
+        AssistantMessage(content="Looks good!"),
+        AssistantMessage(content='{"status":"pass"}'),
+        verdict(ids=["invented"]),
+        verdict(passed=False),
+        verdict("fail", passed=True),
+    ],
+)
+def test_invalid_completion_is_rejected_and_can_be_corrected(completion):
+    agent = make_agent(
+        [AssistantMessage(tool_calls=[action()]), completion, verdict()], [observation()]
+    )
+    assert json.loads(agent.run(Content(text="task")))["status"] == "pass"
+    assert agent.llm.chat.call_count == 3
+    assert any(
+        "Completion rejected" in getattr(getattr(m, "content", None), "text", "")
+        for m in agent._messages
+    )
+
+
+def test_missing_post_action_image_requires_new_evidence():
+    agent = make_agent(
         [
-            AssistantMessage(tool_calls=[click]),
-            AssistantMessage(tool_calls=[click]),
-            AssistantMessage(content="done"),
+            AssistantMessage(tool_calls=[action()]),
+            AssistantMessage(tool_calls=[action("click")]),
+            verdict(),
+            AssistantMessage(tool_calls=[action()]),
+            verdict(ids=["obs_2"]),
         ],
-        Content(text="observed", images=["frame"]),
+        [observation(), Content(text="Observation unavailable"), observation("obs_2", "new")],
     )
+    text, image = agent.run_with_screenshot(Content(text="task"))
+    assert json.loads(text)["evidence_ids"] == ["obs_2"]
+    assert image == "new"
+    assert agent.llm.chat.call_count == 5
+
+
+def test_old_evidence_cannot_replace_latest_but_can_be_used_for_comparison():
+    agent = make_agent(
+        [
+            AssistantMessage(tool_calls=[action()]),
+            AssistantMessage(tool_calls=[action("click")]),
+            verdict(),
+            verdict(ids=["obs_1", "obs_2"]),
+        ],
+        [observation(), observation("obs_2", "new")],
+    )
+    text, image = agent.run_with_screenshot(Content(text="task"))
+    assert json.loads(text)["evidence_ids"] == ["obs_1", "obs_2"]
+    assert image == "new"
+    assert agent.llm.chat.call_count == 4
+
+
+def test_budget_exhaustion_never_attaches_stale_image():
+    agent = make_agent(
+        [
+            AssistantMessage(tool_calls=[action()]),
+            AssistantMessage(tool_calls=[action("click")]),
+        ],
+        [observation(), RuntimeError("capture failed")],
+        max_steps=2,
+    )
+    text, image = agent.run_with_screenshot(Content(text="task"))
+    assert json.loads(text)["reason"] == "max_steps_reached"
+    assert json.loads(text)["status"] == "inconclusive"
+    assert image is None
+
+
+def test_navigation_failure_is_inconclusive_even_with_error_page_image():
+    error_page = observation()
+    error_page.text = "[action error: connection refused]" + error_page.text
+    agent = make_agent(
+        [
+            AssistantMessage(tool_calls=[action("navigate")]),
+            verdict(),
+            verdict("inconclusive"),
+        ],
+        [error_page],
+    )
+    result = json.loads(agent.run(Content(text="task")))
+    assert result["status"] == "inconclusive"
+    assert result["reason"] == "navigation_failed"
+    assert agent.llm.chat.call_count == 3
+
+
+def test_successful_navigation_clears_failure():
+    agent = make_agent(
+        [
+            AssistantMessage(tool_calls=[action("navigate")]),
+            AssistantMessage(tool_calls=[action("navigate")]),
+            verdict(),
+        ],
+        [Content(text="[action error: connection refused]"), observation()],
+    )
+    assert json.loads(agent.run(Content(text="task")))["status"] == "pass"
+
+
+def test_inconclusive_without_evidence_is_allowed():
+    agent = make_agent([verdict("inconclusive", ids=[])])
+    text, image = agent.run_with_screenshot(Content(text="task"))
+    assert json.loads(text)["reason"] == "insufficient_evidence"
+    assert image is None
+
+
+def test_evidence_cannot_be_reused_across_runs():
+    agent = make_agent(
+        [
+            AssistantMessage(tool_calls=[action()]),
+            verdict(),
+            verdict(),
+            verdict("inconclusive", ids=[]),
+        ],
+        [observation()],
+    )
+    agent.run(Content(text="first"))
+    text, image = agent.run_with_screenshot(Content(text="second"))
+    assert json.loads(text)["status"] == "inconclusive"
+    assert image is None
+
+
+def test_unknown_tool_and_skipped_actions_have_paired_results():
+    calls = [
+        action("click", "a"),
+        action("click", "b"),
+        ToolCall(id="c", name="unknown", arguments={}),
+    ]
+    agent = make_agent([AssistantMessage(tool_calls=calls), verdict()], [observation()])
     agent.run(Content(text="task"))
-    assert agent.browser.execute.call_count == 2
+    results = [m.tool_result for m in agent._messages if isinstance(m, ToolMessage)]
+    assert [r.tool_call_id for r in results] == ["a", "b", "c"]
+    assert "skipped" in results[1].content.text
+    assert "unknown tool" in results[2].content.text
+    assert agent.browser.execute.call_count == 1
+
+
+def test_zero_budget_and_model_error_are_structured():
+    zero = make_agent([], max_steps=0)
+    assert json.loads(zero.run(Content(text="task")))["reason"] == "max_steps_reached"
+    failed = make_agent([RuntimeError("API unavailable")])
+    assert json.loads(failed.run(Content(text="task")))["reason"] == "llm_error"
+
+
+def test_final_verdict_is_saved_in_trajectory(tmp_path):
+    agent = make_agent([verdict("inconclusive", ids=[])])
+    agent.log_dir = tmp_path
+    result = agent.run(Content(text="task"))
+    trajectory = json.loads(agent._log_file.read_text())
+    assert trajectory[-1]["content"] == result
+
+
+@pytest.mark.parametrize(
+    "patch_value",
+    [
+        {"checks": []},
+        {"checks": [{"expected": "x", "observed": "y", "passed": "true"}]},
+        {"checks": [None]},
+        {"checks": [{"expected": "", "observed": "y", "passed": True}]},
+        {"evidence_ids": [123]},
+        {"summary": ""},
+    ],
+)
+def test_malformed_fields_cannot_pass(patch_value):
+    from argus.data.verification import VerificationResult
+
+    payload = json.loads(verdict().content)
+    payload.update(patch_value)
+    with pytest.raises(ValueError):
+        VerificationResult.from_completion(json.dumps(payload))
+
+
+def test_delegation_forwards_validated_verdict_and_only_current_image():
+    from argus.tools.ask_web_agent import AskWebAgentTool
+
+    agent = make_agent(
+        [
+            AssistantMessage(tool_calls=[action()]),
+            AssistantMessage(tool_calls=[action("click")]),
+            verdict("inconclusive", ids=["obs_1"]),
+        ],
+        [observation(), Content(text="Observation unavailable")],
+    )
+    result = AskWebAgentTool(agent).execute("http://localhost")
+    assert json.loads(result.text)["status"] == "inconclusive"
+    assert not result.images
+
+
+def test_call_limit_returns_structured_inconclusive():
+    from argus.tools.ask_web_agent import AskWebAgentTool
+
+    agent = make_agent([])
+    result = AskWebAgentTool(agent, max_calls=0).execute("http://localhost")
+    assert json.loads(result.text)["reason"] == "call_limit_reached"
+    assert json.loads(result.text)["status"] == "inconclusive"
+    agent.llm.chat.assert_not_called()

@@ -39,15 +39,17 @@ class ShellTool(Tool):
         workdir: str = "/testbed",
         remove_on_cleanup: bool = True,
         port: int = 8080,
+        platform: str | None = None,
     ):
         self.image = image
+        self.platform = platform
         self.timeout = timeout
         self.workdir = workdir
         self.remove_on_cleanup = remove_on_cleanup
-        self._client = docker.from_env()
         self._container: docker.models.containers.Container | None = None
         self._shell: pexpect.spawn | None = None
         self._port: int = port
+        self._client = docker.from_env()
 
     def get_patch(self) -> str | None:
         """Return the git diff of the working directory via docker exec, bypassing the pexpect shell."""
@@ -66,7 +68,8 @@ class ShellTool(Tool):
         # Start container if needed
         if self._container is None:
             logger.info("Pulling image %s (may take a while)", self.image)
-            self._client.images.pull(self.image)
+            platform_kwargs = {"platform": self.platform} if self.platform else {}
+            self._client.images.pull(self.image, **platform_kwargs)
             logger.info("Starting container from image %s", self.image)
             self._container = self._client.containers.run(
                 self.image,
@@ -75,6 +78,7 @@ class ShellTool(Tool):
                 tty=True,
                 working_dir=self.workdir,
                 ports={f"{self._port}/tcp": self._port},
+                **platform_kwargs,
             )
 
         # Open persistent shell via docker exec

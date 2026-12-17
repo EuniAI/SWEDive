@@ -142,6 +142,7 @@ def _build_web_agent(cfg: WebAgentConfig, instance_id: str) -> WebAgent:
         max_steps=cfg.max_steps,
         log_dir=log_dir,
         headless=cfg.headless,
+        enable_grid=cfg.enable_grid,
     )
 
 

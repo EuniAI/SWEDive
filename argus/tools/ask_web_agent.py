@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from argus.data.content import Content
+from argus.data.verification import VerificationResult
 from argus.tools.base import Tool
 
 if TYPE_CHECKING:
@@ -23,7 +24,7 @@ class AskWebAgentTool(Tool):
     description = (
         "Ask the web-browsing agent to solve a task by navigating to a URL and describing what it sees. "
         "Use this to verify that a page or server is working as expected. "
-        "Returns a description of the page appearance along with a screenshot image when available. "
+        "Returns JSON with status (pass/fail/inconclusive), reason, summary, checks and evidence_ids, plus the cited current screenshot when available. Treat inconclusive as unverified, not success. "
         "IMPORTANT: you may call this tool at most 10 times in total — use these calls wisely (e.g. only after the server is confirmed up, and after each meaningful fix)."
     )
     parameters = {
@@ -53,10 +54,11 @@ class AskWebAgentTool(Tool):
     def execute(self, url: str, question: str = "", **_: Any) -> Content:  # type: ignore[override]
         if self._call_count >= self._max_calls:
             return Content(
-                text=(
-                    f"[ask_web_agent] Call limit reached ({self._call_count}/{self._max_calls}). "
-                    "No more web agent calls are allowed. Use curl or inspect HTML to verify instead."
-                )
+                text=VerificationResult(
+                    status="inconclusive",
+                    reason="call_limit_reached",
+                    summary=f"Web agent call limit reached ({self._call_count}/{self._max_calls}).",
+                ).to_json()
             )
         self._call_count += 1
         task = ""
@@ -69,7 +71,7 @@ class AskWebAgentTool(Tool):
             "2. If the page is blank or shows errors, get console logs and report the exact error messages.\n"
             "3. If the question requires interaction (clicking buttons, typing values, scrolling), perform one action per turn and inspect its returned screenshot before continuing.\n"
             "4. Use get_text to read specific values if visual inspection is not precise enough.\n"
-            "5. End your response with a clear answer and explain why with specific evidence (values seen, errors found, etc.)."
+            "5. Return the required verdict JSON with concrete checks and observed evidence_ids. Use inconclusive when evidence is insufficient or navigation fails."
         )
         text, screenshot = self._web_agent.run_with_screenshot(Content(text=task))
         return Content(text=text, images=[screenshot] if screenshot else [])

@@ -44,6 +44,7 @@ def test_full_config_loads_correctly(tmp_path):
         web_agent:
           system_prompt: "You are a browser."
           headless: false
+          enable_grid: false
           max_steps: 15
           log_dir: "web_logs/"
           LLM:
@@ -72,6 +73,7 @@ def test_full_config_loads_correctly(tmp_path):
     assert isinstance(config.web_agent, WebAgentConfig)
     assert config.web_agent.system_prompt == "You are a browser."
     assert config.web_agent.headless is False
+    assert config.web_agent.enable_grid is False
     assert config.web_agent.max_steps == 15
     assert config.web_agent.LLM.provider == "openai"
     assert config.web_agent.LLM.api_key == "sk-oai-abc"
@@ -91,6 +93,7 @@ def test_missing_sections_fall_back_to_defaults(tmp_path):
 
     assert isinstance(config.web_agent, WebAgentConfig)
     assert config.web_agent.max_steps == 20  # dataclass default
+    assert config.web_agent.enable_grid is True
 
 
 def test_nested_llm_config_loads(tmp_path):

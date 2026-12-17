@@ -90,7 +90,10 @@ def _fetch_image_b64(url: str) -> str | None:
 
 def _build_task_with_images(instance: dict, port: int, max_steps: int) -> Content:
     """Build the task prompt as a ``Content`` object, downloading any image assets."""
-    raw_images: list[str] = json.loads(instance["image_assets"]).get("problem_statement") or []
+    image_assets = instance["image_assets"]
+    if isinstance(image_assets, str):
+        image_assets = json.loads(image_assets)
+    raw_images: list[str] = (image_assets or {}).get("problem_statement") or []
     text = _build_task(instance["problem_statement"], port, max_steps)
 
     if not raw_images:
@@ -129,7 +132,11 @@ def _build_llm(cfg: LLMConfig) -> LLMClient:
 def _build_agent(cfg: AgentConfig, instance: dict, port: int, web_agent: WebAgent) -> Agent:
     """Instantiate the agent with the appropriate tools, LLM, and memory (if enabled)."""
     shell = ShellTool(
-        _docker_image(instance), workdir="/testbed", remove_on_cleanup=True, port=port
+        _docker_image(instance),
+        workdir="/testbed",
+        remove_on_cleanup=True,
+        port=port,
+        platform="linux/amd64",
     )
     log_dir = Path(cfg.log_dir) / instance["instance_id"] if cfg.log_dir else None
     llm = _build_llm(cfg.LLM)
@@ -167,6 +174,7 @@ def _build_web_agent(cfg: WebAgentConfig, instance_id: str) -> WebAgent:
         max_steps=cfg.max_steps,
         log_dir=log_dir,
         headless=cfg.headless,
+        enable_grid=cfg.enable_grid,
     )
 
 
@@ -198,10 +206,32 @@ def _run_instance(
         logger.info("Patch written to predictions for %s", instance_id)
 
 
+def _completed_ids(path: Path) -> set[str]:
+    """Validate a predictions file and collect saved instance IDs."""
+    completed = set()
+    with path.open(encoding="utf-8") as source:
+        for line_number, line in enumerate(source, 1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+                if not isinstance(record, dict) or not isinstance(record.get("instance_id"), str):
+                    raise ValueError("missing instance_id")
+                if not isinstance(record.get("model_patch"), str):
+                    raise ValueError("missing model_patch")
+            except ValueError as exc:
+                raise ValueError(f"Invalid prediction at {path}:{line_number}: {exc}") from exc
+            completed.add(record["instance_id"])
+    return completed
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Argus on SWE-bench Multimodal")
     parser.add_argument("--config", default="config.yaml", help="Path to config.yaml")
     parser.add_argument("--split", default="test", help="Dataset split (test / dev)")
+    parser.add_argument(
+        "--resume", type=Path, help="Skip saved instances and append to this existing JSONL file"
+    )
     parser.add_argument(
         "--instance-ids",
         nargs="*",
@@ -215,6 +245,7 @@ def main() -> None:
         help="Number of parallel workers (default: 1)",
     )
     args = parser.parse_args()
+    completed = _completed_ids(args.resume) if args.resume else set()
 
     cfg = Config.from_yaml(Path(__file__).parent / args.config)
 
@@ -222,10 +253,17 @@ def main() -> None:
     if args.instance_ids:
         keep = set(args.instance_ids)
         dataset = dataset.filter(lambda x: x["instance_id"] in keep)
+    if args.resume:
+        before = len(dataset)
+        dataset = dataset.filter(lambda x: x["instance_id"] not in completed)
+        logger.info("Resuming: %d saved, %d remaining", before - len(dataset), len(dataset))
+    if not len(dataset):
+        logger.info("No instances remaining")
+        return
 
     logger.info("Running %d instances with %d worker(s)", len(dataset), args.workers)
 
-    predictions_path = Path(
+    predictions_path = args.resume or Path(
         f"predictions_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.jsonl"
     )
     file_lock = threading.Lock()
@@ -242,6 +280,12 @@ def main() -> None:
 
     logger.info("Predictions will be written to %s", predictions_path)
     with predictions_path.open("a", encoding="utf-8") as predictions_file:
+        if args.resume and predictions_path.stat().st_size:
+            with predictions_path.open("rb") as source:
+                source.seek(-1, 2)
+                if source.read(1) != b"\n":
+                    predictions_file.write("\n")
+                    predictions_file.flush()
         with ThreadPoolExecutor(max_workers=args.workers) as executor:
             futures = {
                 executor.submit(

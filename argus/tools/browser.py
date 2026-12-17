@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+from copy import deepcopy
 from typing import Any
 
 from argus.data.content import Content
@@ -135,12 +136,28 @@ class BrowserTool(Tool):
     }
 
     def __init__(
-        self, headless: bool = True, settle_timeout: float = 2.0, stable_for: float = 0.3
+        self,
+        headless: bool = True,
+        settle_timeout: float = 2.0,
+        stable_for: float = 0.3,
+        enable_grid: bool = True,
     ) -> None:
         from playwright.async_api import async_playwright
 
         if not 0 < stable_for <= settle_timeout:
             raise ValueError("Require 0 < stable_for <= settle_timeout")
+        self.enable_grid = enable_grid
+        self.parameters = deepcopy(type(self).parameters)
+        if not enable_grid:
+            properties = self.parameters["properties"]
+            del properties["grid"]
+            del properties["grid_spacing"]
+            properties["action"]["description"] = (
+                "The browser action to perform. "
+                "To locate elements before clicking or typing: inspect the screenshot and its "
+                "viewport dimensions to estimate the pixel position of the target element, "
+                "then pass those coordinates to click/type/hover."
+            )
         self.settle_timeout = settle_timeout
         self.stable_for = stable_for
         self._observation_count = 0
@@ -241,7 +258,7 @@ class BrowserTool(Tool):
             return Content(text=f"Navigated to {url}")
 
         if action == "screenshot":
-            grid = kwargs.get("grid", False)
+            grid = self.enable_grid and kwargs.get("grid", False)
             if grid:
                 spacing = int(kwargs.get("grid_spacing", 100))
                 await self._page.evaluate(f"""() => {{

@@ -48,6 +48,7 @@ class WebAgentConfig:
 
     system_prompt: str = ""
     headless: bool = True
+    enable_grid: bool = True
     max_steps: int = 20
     log_dir: str | None = "logs/"
     enable_memory: bool = False
