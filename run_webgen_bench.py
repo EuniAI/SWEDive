@@ -90,10 +90,16 @@ Aim for a clean layout, good typography, proper spacing, and intuitive interacti
 """
 
 
+def _completion_marker(result_dir: Path) -> Path:
+    return result_dir.parent / ".completed" / result_dir.name
+
+
 def _save_workspace(shell: ShellTool, result_dir: Path) -> None:
     """Copy all files from /workspace in the container to result_dir."""
+    marker = _completion_marker(result_dir)
+    marker.unlink(missing_ok=True)
     if shell._container is None:
-        return
+        raise RuntimeError("No container available for workspace export")
 
     result_dir.mkdir(parents=True, exist_ok=True)
     bits, _ = shell._container.get_archive("/workspace")
@@ -112,6 +118,9 @@ def _save_workspace(shell: ShellTool, result_dir: Path) -> None:
                 continue  # skip the root "workspace" entry itself
             member.name = str(Path(*parts[1:]))
             tar.extract(member, path=result_dir)
+
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()
 
 
 def _build_llm(cfg: LLMConfig) -> LLMClient:
@@ -216,7 +225,7 @@ def main() -> None:
     parser.add_argument(
         "--resume",
         action="store_true",
-        help="Skip instances that already have a result directory under result/",
+        help="Skip successfully exported workspaces; older unmarked results are retried",
     )
     args = parser.parse_args()
 
@@ -227,7 +236,11 @@ def main() -> None:
         keep = set(args.instance_ids)
         dataset = dataset.filter(lambda x: x["id"] in keep)
     if args.resume:
-        dataset = dataset.filter(lambda x: not (Path("result") / x["id"]).exists())
+        def needs_export(instance: dict) -> bool:
+            result_dir = Path("result") / instance["id"]
+            return not (result_dir.is_dir() and _completion_marker(result_dir).is_file())
+
+        dataset = dataset.filter(needs_export, load_from_cache_file=False)
         logger.info("Resume mode: skipping already-completed instances")
 
     logger.info("Running %d instances with %d worker(s)", len(dataset), args.workers)
