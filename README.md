@@ -1,7 +1,7 @@
 # SWEDive
 
 ![Python](https://img.shields.io/badge/python-3.10+-blue.svg)
-![License](https://img.shields.io/badge/license-MIT-green.svg)
+[![MIT + NO CLAUDE License (MITNC-1.0)](https://img.shields.io/badge/license-MITNC--1.0-red.svg)](LICENSE)
 ![LLM](https://img.shields.io/badge/LLM-OpenAI%20%7C%20Anthropic-orange.svg)
 ![Docker](https://img.shields.io/badge/docker-required-2496ED.svg?logo=docker&logoColor=white)
 
